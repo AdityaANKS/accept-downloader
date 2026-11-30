@@ -143,7 +143,7 @@ class SpotifySearchEngine:
                     duration_str=f"{resolved.total_tracks} tracks",
                     thumbnail=resolved.cover_url,
                     url=query,
-                    media_type=resolved.collection_type,
+                    media_type=resolved.type,
                     track_count=resolved.total_tracks,
                 )]
 
@@ -335,7 +335,7 @@ class SpotifySearchEngine:
                     "artist": resolved.owner or "Spotify",
                     "duration_str": f"{resolved.total_tracks} tracks",
                     "thumbnail": resolved.cover_url,
-                    "media_type": resolved.collection_type,
+                    "media_type": resolved.type,
                     "is_playlist": True,
                     "track_count": resolved.total_tracks,
                 })

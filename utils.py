@@ -497,6 +497,48 @@ def wait_for_internet_connection(
     return True
 
 
+def parse_timestamp(ts: str) -> Optional[float]:
+    """Parse 'SS', 'MM:SS', or 'HH:MM:SS' (with optional decimals) into seconds."""
+    if not ts or not ts.strip():
+        return None
+    s = ts.strip()
+    parts = s.split(":")
+    try:
+        if len(parts) == 1:
+            val = float(parts[0])
+        elif len(parts) == 2:
+            val = int(parts[0]) * 60 + float(parts[1])
+        elif len(parts) == 3:
+            val = int(parts[0]) * 3600 + int(parts[1]) * 60 + float(parts[2])
+        else:
+            return None
+        return val if val >= 0 else None
+    except ValueError:
+        return None
+
+
+def parse_clip_range(raw: str) -> Optional[Tuple[float, float]]:
+    """Parse 'start-end' timestamp range (e.g. '01:15-02:40') into (start_s, end_s)."""
+    if not raw or not raw.strip() or "-" not in raw:
+        return None
+    start_str, end_str = raw.strip().split("-", 1)
+    start_s = parse_timestamp(start_str)
+    end_s = parse_timestamp(end_str)
+    if start_s is None or end_s is None or end_s <= start_s:
+        return None
+    return (start_s, end_s)
+
+
+def format_timestamp_tag(seconds: float) -> str:
+    """Format seconds into compact filename-safe tag like '01m15s'."""
+    total = int(round(seconds))
+    h, rem = divmod(total, 3600)
+    m, s = divmod(rem, 60)
+    if h > 0:
+        return f"{h:02d}h{m:02d}m{s:02d}s"
+    return f"{m:02d}m{s:02d}s"
+
+
 if __name__ == "__main__":
     print("Utils Module - Testing")
     print("=" * 50)

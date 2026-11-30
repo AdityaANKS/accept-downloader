@@ -40,8 +40,15 @@ try:
     from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
     from cryptography.hazmat.backends import default_backend
     HAVE_CRYPTO = True
+    _CRYPTO_BACKEND = "cryptography"
 except ImportError:
-    HAVE_CRYPTO = False
+    try:
+        from Cryptodome.Cipher import AES as _CryptodomeAES
+        HAVE_CRYPTO = True
+        _CRYPTO_BACKEND = "pycryptodomex"
+    except ImportError:
+        HAVE_CRYPTO = False
+        _CRYPTO_BACKEND = None
 
 import requests
 import yt_dlp
@@ -1522,6 +1529,7 @@ class UniversalMediaDownloader:
         output_format: str = "mkv",
         output_dir: Optional[str] = None,
         progress_cb: Optional[Callable[[Dict[str, Any]], None]] = None,
+        cancel_check: Optional[Callable[[], bool]] = None,
     ) -> Tuple[bool, str]:
         """
         Downloads the selected video resolution, audio track, and subtitles concurrently,
@@ -1599,6 +1607,8 @@ class UniversalMediaDownloader:
         stream_label = [""]
 
         def ytdlp_hook(d: Dict[str, Any]):
+            if cancel_check and cancel_check():
+                raise yt_dlp.utils.DownloadCancelled("Download cancelled by user")
             if not progress_cb:
                 return
             status = d.get("status")
@@ -1785,6 +1795,8 @@ class UniversalMediaDownloader:
                         elif os.path.exists(raw_dest):
                             final_file = raw_dest
             except Exception as e:
+                if isinstance(e, yt_dlp.utils.DownloadCancelled) or (cancel_check and cancel_check()):
+                    return False, "Download cancelled by user"
                 err_str = str(e)
                 recovered = False
 
@@ -2051,9 +2063,18 @@ class UniversalMediaDownloader:
                             seg_id = url.split("/")[-1].split(".")[0]
                             h = hashlib.sha256(seg_id.encode("utf-8")).digest()
                             counter = h[:8] + b"\x00" * 8
-                            c_aes = Cipher(algorithms.AES(key), modes.CTR(counter), backend=default_backend())
-                            enc = c_aes.encryptor()
-                            keystream = enc.update(b"\x00" * seg_bytes) + enc.finalize()
+                            if _CRYPTO_BACKEND == "cryptography":
+                                c_aes = Cipher(algorithms.AES(key), modes.CTR(counter), backend=default_backend())
+                                enc = c_aes.encryptor()
+                                keystream = enc.update(b"\x00" * seg_bytes) + enc.finalize()
+                            else:
+                                c_aes = _CryptodomeAES.new(
+                                    key,
+                                    _CryptodomeAES.MODE_CTR,
+                                    nonce=counter[:8],
+                                    initial_value=int.from_bytes(counter[8:], "big"),
+                                )
+                                keystream = c_aes.encrypt(b"\x00" * seg_bytes)
                             for i in range(min(seg_bytes, len(data))):
                                 data[i] ^= keystream[i]
                         return idx, data

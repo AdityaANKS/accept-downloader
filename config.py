@@ -210,6 +210,39 @@ class Config:
 
     # Universal Media / Webpage Sniffer Settings
     UNKNOWN_DIR: str = os.path.join(_DEFAULT_BASE, "unknown")
+
+    # CLI Power Features (Cookies, SponsorBlock, Chapters, Subtitle Cleaning)
+    COOKIES_FILE: str = ""
+    SPONSORBLOCK_ENABLED: bool = False
+    SPONSORBLOCK_CATEGORIES = ["sponsor", "selfpromo", "interaction"]
+    SPLIT_CHAPTERS: bool = False
+    CLEAN_SUBTITLES: bool = True
+
+    @classmethod
+    def set_base_dir(cls, new_base: str) -> bool:
+        """Update BASE_DIR and rebuild all derived directory and file paths."""
+        if not new_base or not new_base.strip():
+            return False
+        base = os.path.abspath(os.path.expanduser(new_base.strip()))
+        cls.BASE_DIR = base
+        cls.VIDEO_DIR = os.path.join(base, "videos")
+        cls.AUDIO_DIR = os.path.join(base, "audios")
+        cls.IMAGE_DIR = os.path.join(base, "images")
+        cls.TEXT_DIR = os.path.join(base, "text")
+        cls.SUBTITLE_DIR = os.path.join(base, "subtitles")
+        cls.THUMBNAIL_DIR = os.path.join(base, "thumbnails")
+        cls.TEMP_DIR = os.path.join(base, "temp")
+        cls.COOKIE_DIR = os.path.join(base, "cookies")
+        cls.FILES_DIR = os.path.join(base, "files")
+        cls.STREAM_DIR = os.path.join(base, "streams")
+        cls.MUSIC_DIR = os.path.join(base, "music")
+        cls.CDM_DIR = os.path.join(base, "cdm")
+        cls.UNKNOWN_DIR = os.path.join(base, "unknown")
+        cls.DATABASE_PATH = os.path.join(base, "downloader.db")
+        cls.LOG_PATH = os.path.join(base, "downloader.log")
+        cls.DOWNLOAD_ARCHIVE = os.path.join(base, "download_archive.txt")
+        cls.ML_LOG_PATH = os.path.join(base, "ml_training.jsonl")
+        return cls.init_directories()
     
     @classmethod
     def init_directories(cls) -> bool:
@@ -291,6 +324,8 @@ class Config:
             "embed_metadata": cls.EMBED_METADATA,
             "organize_by_platform": cls.ORGANIZE_BY_PLATFORM,
             "subtitle_languages": cls.SUBTITLE_LANGUAGES,
+            "output_template": cls.OUTPUT_TEMPLATE,
+            "cookies_file": cls.COOKIES_FILE,
         }
         try:
             with open(cls.CONFIG_FILE, 'w', encoding='utf-8') as f:
@@ -357,6 +392,10 @@ class Config:
                 cls.ORGANIZE_BY_PLATFORM = settings["organize_by_platform"]
             if "subtitle_languages" in settings:
                 cls.SUBTITLE_LANGUAGES = settings["subtitle_languages"]
+            if "output_template" in settings and settings["output_template"]:
+                cls.OUTPUT_TEMPLATE = settings["output_template"]
+            if "cookies_file" in settings:
+                cls.COOKIES_FILE = settings["cookies_file"] or ""
             return True
         except Exception as e:
             print(f"Error loading settings: {e}")

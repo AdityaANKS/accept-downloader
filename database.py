@@ -183,6 +183,21 @@ class DatabaseManager:
                         updated_at TEXT DEFAULT ''
                     )
                 ''')
+
+                # Watchlist table (for playlist / channel smart sync)
+                c.execute('''
+                    CREATE TABLE IF NOT EXISTS watchlist (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        url TEXT UNIQUE NOT NULL,
+                        title TEXT DEFAULT '',
+                        platform TEXT DEFAULT '',
+                        media_type TEXT DEFAULT 'video',
+                        quality TEXT DEFAULT '1080p',
+                        audio_format TEXT DEFAULT 'mp3',
+                        last_synced TEXT DEFAULT '',
+                        added_date TEXT DEFAULT ''
+                    )
+                ''')
                 
                 # Indexes
                 c.execute('CREATE INDEX IF NOT EXISTS idx_downloads_url ON downloads(url)')
@@ -526,6 +541,54 @@ class DatabaseManager:
         with self._lock:
             with self._cursor() as c:
                 c.execute("DELETE FROM active_tasks WHERE id = ?", (task_id,))
+                return c.rowcount > 0
+
+    # ==================== WATCHLIST (Playlist & Channel Sync) ====================
+
+    def add_watchlist(self, url: str, title: str = "", platform: str = "",
+                      media_type: str = "video", quality: str = "1080p",
+                      audio_format: str = "mp3") -> int:
+        """Add or update a playlist/channel in the watchlist."""
+        now = datetime.now().isoformat()
+        with self._lock:
+            with self._cursor() as c:
+                c.execute("SELECT id FROM watchlist WHERE url = ?", (url,))
+                existing = c.fetchone()
+                if existing:
+                    c.execute(
+                        "UPDATE watchlist SET title=?, platform=?, media_type=?, quality=?, audio_format=? WHERE id=?",
+                        (title, platform, media_type, quality, audio_format, existing['id'])
+                    )
+                    return existing['id']
+                c.execute(
+                    """INSERT INTO watchlist (url, title, platform, media_type, quality, audio_format, last_synced, added_date)
+                       VALUES (?, ?, ?, ?, ?, ?, '', ?)""",
+                    (url, title, platform, media_type, quality, audio_format, now)
+                )
+                return c.lastrowid
+
+    def get_watchlist(self) -> List[Dict]:
+        """List all watched playlists/channels."""
+        with self._cursor() as c:
+            c.execute("SELECT * FROM watchlist ORDER BY id ASC")
+            return [dict(r) for r in c.fetchall()]
+
+    def update_watchlist_sync(self, watch_id: int, title: str = None) -> bool:
+        """Update last_synced timestamp (and optionally title) for a watchlist entry."""
+        now = datetime.now().isoformat()
+        with self._lock:
+            with self._cursor() as c:
+                if title:
+                    c.execute("UPDATE watchlist SET last_synced = ?, title = ? WHERE id = ?", (now, title, watch_id))
+                else:
+                    c.execute("UPDATE watchlist SET last_synced = ? WHERE id = ?", (now, watch_id))
+                return c.rowcount > 0
+
+    def remove_watchlist(self, watch_id: int) -> bool:
+        """Remove a watchlist entry by ID."""
+        with self._lock:
+            with self._cursor() as c:
+                c.execute("DELETE FROM watchlist WHERE id = ?", (watch_id,))
                 return c.rowcount > 0
 
 

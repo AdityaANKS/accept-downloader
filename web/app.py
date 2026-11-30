@@ -9,6 +9,8 @@ import sys
 import json
 import time
 import uuid
+import shutil
+import subprocess
 import threading
 import re
 from queue import Queue
@@ -100,8 +102,15 @@ def _detect_js_runtimes():
 
 
 def _apply_js_runtimes(opts):
-    """Apply JS runtime paths if available."""
-    pass  # yt-dlp auto-detects; keeping this as extension point
+    """Apply JS runtime paths and remote components for YouTube EJS challenges."""
+    node_path = shutil.which("node") or r"C:\Program Files\nodejs\node.exe"
+    if node_path and os.path.exists(node_path):
+        opts['js_runtimes'] = {'node': {'path': node_path}}
+    else:
+        deno_path = shutil.which("deno")
+        if deno_path:
+            opts['js_runtimes'] = {'deno': {'path': deno_path}}
+    opts.setdefault('remote_components', ['ejs:github'])
 
 
 # ============================================================================
@@ -129,6 +138,32 @@ _jobs_lock = threading.Lock()
 
 def get_video_info(url: str) -> dict:
     """Fetch video info using yt-dlp or SpotiFLAC. Works with ANY supported URL (1800+ sites)."""
+    if url.startswith('track:'):
+        parts = url[6:].split(':::')
+        artist = parts[0] if len(parts) > 0 and parts[0] else 'Unknown Artist'
+        title = parts[1] if len(parts) > 1 and parts[1] else 'Unknown Track'
+        album = parts[2] if len(parts) > 2 else ''
+        cover_url = parts[3] if len(parts) > 3 else ''
+        dur = int(parts[4]) if len(parts) > 4 and parts[4].isdigit() else 0
+        return {
+            'title': title,
+            'uploader': f"{artist} • {album}" if album else artist,
+            'duration': dur,
+            'duration_str': format_duration(dur) if dur else '--:--',
+            'thumbnail': cover_url,
+            'url': url,
+            'platform': 'Spotify',
+            'is_music': True,
+            'is_playlist': False,
+            'playlist_count': 0,
+            'video_formats': [],
+            'audio_formats': [
+                {'label': 'FLAC (Lossless 16/24-bit Audio)', 'ext': 'flac', 'abr': 1411, 'format_id': 'flac', 'filesize_str': 'Lossless'},
+                {'label': 'MP3 (320 kbps Extreme Quality)', 'ext': 'mp3', 'abr': 320, 'format_id': '320k', 'filesize_str': '320 kbps'},
+            ],
+            'subtitles': {'manual': [{'code': 'lrc', 'name': 'Synced Lyrics (.lrc)'}], 'auto_count': 0, 'auto_langs': []},
+        }
+
     if SPOTIFLAC_AVAILABLE and SpotiFLACDownloader.is_spotify_url(url):
         try:
             info_dict = SpotiFLACDownloader.get_info(url)
@@ -152,7 +187,7 @@ def get_video_info(url: str) -> dict:
                         {'label': 'FLAC (Lossless 16/24-bit Audio)', 'ext': 'flac', 'abr': 1411, 'format_id': 'flac', 'filesize_str': 'Lossless'},
                         {'label': 'MP3 (320 kbps Extreme Quality)', 'ext': 'mp3', 'abr': 320, 'format_id': '320k', 'filesize_str': '320 kbps'},
                     ],
-                    'subtitles': ['Synchronized Lyrics (.lrc)'],
+                    'subtitles': {'manual': [{'code': 'lrc', 'name': 'Synced Lyrics (.lrc)'}], 'auto_count': 0, 'auto_langs': []},
                 }
         except Exception as e:
             return {'error': f'Error resolving Spotify music info: {str(e)}'}
@@ -172,36 +207,33 @@ def get_video_info(url: str) -> dict:
         'ignore_no_formats_error': True,
         'logger': _SilentLogger(),
     }
+    _apply_js_runtimes(opts)
 
-    # YouTube-specific optimizations
     is_yt = any(d in url.lower() for d in ['youtube.com', 'youtu.be', 'music.youtube.com'])
-    if is_yt:
-        opts['extractor_args'] = {
-            'youtube': {'player_client': ['web_safari', 'android_vr', 'android', 'ios', 'web']}
-        }
-
     info = None
 
-    # Strategy 1: Try with browser cookies (YouTube primarily) — silenced
-    if is_yt:
+    # Strategy 1: Direct extraction first (fast, avoids DPAPI/browser lock delays)
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(url, download=False)
+    except Exception:
+        pass
+
+    # Strategy 2: Try with browser cookies (for age-restricted / auth-gated YouTube videos)
+    if (not info or (is_yt and not info.get('formats'))) and is_yt:
         for browser in ['chrome', 'firefox', 'edge']:
             try:
                 co = {**opts, 'cookiesfrombrowser': (browser,)}
                 with _suppress_stderr():
                     with yt_dlp.YoutubeDL(co) as ydl:
-                        info = ydl.extract_info(url, download=False)
-                        if info:
+                        cookie_info = ydl.extract_info(url, download=False)
+                        if cookie_info and cookie_info.get('formats'):
+                            info = cookie_info
                             break
+                        if cookie_info and not info:
+                            info = cookie_info
             except Exception:
                 continue
-
-    # Strategy 2: Direct (no cookies) — works for most non-YouTube sites
-    if not info:
-        try:
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                info = ydl.extract_info(url, download=False)
-        except Exception:
-            pass
 
     # Strategy 3: Fallback with process=False (gets basic metadata)
     if not info:
@@ -331,7 +363,7 @@ def get_video_info(url: str) -> dict:
 # CORE: DOWNLOAD (with progress callback)
 # ============================================================================
 
-def do_download(url: str, options: dict, progress_callback=None) -> dict:
+def do_download(url: str, options: dict, progress_callback=None, cancel_event=None) -> dict:
     """Download media using yt-dlp. Works with ALL supported sites."""
     if not YTDLP_OK:
         return {'status': 'failed', 'error': 'yt-dlp not installed'}
@@ -339,10 +371,12 @@ def do_download(url: str, options: dict, progress_callback=None) -> dict:
     mode = options.get('mode', 'video')
     quality = options.get('quality', '1080p')
     audio_format = options.get('audio_format', 'mp3')
+    audio_track = (options.get('audio_track') or '').strip()
+    output_template = (options.get('output_template') or '').strip() or Config.OUTPUT_TEMPLATE
     subtitle_langs = options.get('subtitles')
     custom_args = options.get('custom_args', '')
 
-    if SPOTIFLAC_AVAILABLE and SpotiFLACDownloader.is_spotify_url(url):
+    if SPOTIFLAC_AVAILABLE and (SpotiFLACDownloader.is_spotify_url(url) or url.startswith('track:')):
         if progress_callback:
             progress_callback({'type': 'status', 'message': 'Connecting to Spotify & resolving metadata...'})
         
@@ -414,6 +448,8 @@ def do_download(url: str, options: dict, progress_callback=None) -> dict:
     os.makedirs(out_dir, exist_ok=True)
 
     def _hook(d):
+        if cancel_event and cancel_event.is_set():
+            raise yt_dlp.utils.DownloadCancelled('Download cancelled by user')
         if not progress_callback:
             return
         st = d.get('status', '')
@@ -442,7 +478,7 @@ def do_download(url: str, options: dict, progress_callback=None) -> dict:
 
     # Build yt-dlp options
     opts = {
-        'outtmpl': os.path.join(out_dir, Config.OUTPUT_TEMPLATE),
+        'outtmpl': os.path.join(out_dir, output_template),
         'progress_hooks': [_hook],
         'quiet': True,
         'no_warnings': True,
@@ -457,13 +493,14 @@ def do_download(url: str, options: dict, progress_callback=None) -> dict:
         'nocheckcertificate': True,
         'logger': _SilentLogger(),
     }
+    _apply_js_runtimes(opts)
 
     if mode == 'audio':
-        opts['format'] = 'bestaudio/best'
+        opts['format'] = f'{audio_track}/bestaudio/best' if audio_track else 'bestaudio/best'
         opts['postprocessors'] = [{
             'key': 'FFmpegExtractAudio',
             'preferredcodec': audio_format,
-            'preferredquality': '192',
+            'preferredquality': '320' if audio_format == 'mp3' else '192',
         }]
         if Config.EMBED_THUMBNAIL:
             opts['writethumbnail'] = True
@@ -471,13 +508,27 @@ def do_download(url: str, options: dict, progress_callback=None) -> dict:
         if Config.EMBED_METADATA:
             opts['postprocessors'].append({'key': 'FFmpegMetadata', 'add_metadata': True})
     else:
-        height_map = {'8k': 4320, '4k': 2160, '1440p': 1440, '1080p': 1080,
-                      '720p': 720, '480p': 480, '360p': 360, 'best': 9999}
-        h = height_map.get(quality.lower(), 1080)
+        height_map = {
+            '8k': 4320, '4320p': 4320,
+            '4k': 2160, '2160p': 2160,
+            '2k': 1440, '1440p': 1440,
+            'full hd': 1080, '1080p': 1080,
+            'hd': 720, '720p': 720,
+            'sd': 480, '480p': 480,
+            '360p': 360, '240p': 240, '144p': 144,
+            'best': 9999,
+        }
+        q_key = (quality or '1080p').strip().lower()
+        h = height_map.get(q_key)
+        if h is None:
+            m_h = re.match(r'^(\d+)p?$', q_key)
+            h = int(m_h.group(1)) if m_h else 1080
+
+        audio_sel = audio_track if audio_track else 'bestaudio'
         if h >= 9999:
-            opts['format'] = 'bestvideo+bestaudio/best'
+            opts['format'] = f'bestvideo+{audio_sel}/bestvideo+bestaudio/best'
         else:
-            opts['format'] = f'bestvideo[height<={h}]+bestaudio/best[height<={h}]/best'
+            opts['format'] = f'bestvideo[height<={h}]+{audio_sel}/bestvideo[height<={h}]+bestaudio/best[height<={h}]/best'
         opts['merge_output_format'] = 'mp4'
         if Config.EMBED_THUMBNAIL:
             opts['writethumbnail'] = True
@@ -490,25 +541,21 @@ def do_download(url: str, options: dict, progress_callback=None) -> dict:
         opts['writeautomaticsub'] = True
         opts['subtitleslangs'] = subtitle_langs
 
-    # YouTube-specific
     is_yt = any(d in url.lower() for d in ['youtube.com', 'youtu.be', 'music.youtube.com'])
-    if is_yt:
-        opts['extractor_args'] = {
-            'youtube': {'player_client': ['web_safari', 'android_vr', 'android', 'ios', 'web']}
-        }
 
     if progress_callback:
         progress_callback({'type': 'status', 'message': 'Connecting...'})
 
-    # Try with cookies then direct (cookie errors silenced)
+    # Try direct first (fast, avoids browser DPAPI errors), then cookies fallback on YouTube
     title = 'Unknown'
-    strategies = []
+    strategies = [None]
     if is_yt:
-        strategies = [(b,) for b in ['chrome', 'firefox', 'edge']]
-    strategies.append(None)
+        strategies.extend([(b,) for b in ['chrome', 'firefox', 'edge']])
 
     downloaded_ok = False
     for cookies in strategies:
+        if cancel_event and cancel_event.is_set():
+            return {'status': 'failed', 'error': 'Download cancelled by user', 'title': title, 'cancelled': True}
         dl_opts = {**opts}
         if cookies:
             dl_opts['cookiesfrombrowser'] = cookies
@@ -522,23 +569,32 @@ def do_download(url: str, options: dict, progress_callback=None) -> dict:
                     if progress_callback:
                         progress_callback({'type': 'status', 'message': f'Downloading: {title[:60]}...'})
                     dl_opts['progress_hooks'] = [_hook]
-                
+
                 # Re-create with progress hooks for actual download
                 with yt_dlp.YoutubeDL(dl_opts) as ydl:
                     ydl.download([url])
                     downloaded_ok = True
                     break
         except Exception as e:
+            if isinstance(e, yt_dlp.utils.DownloadCancelled) or (cancel_event and cancel_event.is_set()):
+                return {'status': 'failed', 'error': 'Download cancelled by user', 'title': title, 'cancelled': True}
             if is_network_error(e) or not is_internet_available():
                 if progress_callback:
                     progress_callback({'type': 'status', 'message': '⚠️ Internet connection lost! Download paused... Waiting to reconnect.'})
-                wait_for_internet_connection(status_callback=lambda msg: progress_callback({'type': 'status', 'message': msg}) if progress_callback else None)
+                resumed = wait_for_internet_connection(
+                    stop_event=cancel_event,
+                    status_callback=lambda msg: progress_callback({'type': 'status', 'message': msg}) if progress_callback else None,
+                )
+                if not resumed:
+                    return {'status': 'failed', 'error': 'Download cancelled by user', 'title': title, 'cancelled': True}
                 try:
                     with yt_dlp.YoutubeDL(dl_opts) as ydl:
                         ydl.download([url])
                         downloaded_ok = True
                         break
                 except Exception as e_net:
+                    if isinstance(e_net, yt_dlp.utils.DownloadCancelled) or (cancel_event and cancel_event.is_set()):
+                        return {'status': 'failed', 'error': 'Download cancelled by user', 'title': title, 'cancelled': True}
                     if is_network_error(e_net) or not is_internet_available():
                         continue
             err_str = str(e).lower()
@@ -629,25 +685,30 @@ def api_download():
 
     job_id = str(uuid.uuid4())[:8]
     q = Queue()
+    cancel_event = threading.Event()
 
     options = {
         'mode': data.get('mode', 'video'),
         'quality': data.get('quality', '1080p'),
         'audio_format': data.get('audio_format', 'mp3'),
+        'audio_track': data.get('audio_track', ''),
+        'output_template': data.get('output_template', ''),
         'subtitles': data.get('subtitles'),
         'custom_args': data.get('custom_args', ''),
     }
 
     def _worker():
         try:
-            result = do_download(url, options, progress_callback=lambda e: q.put(e))
-            q.put({'type': 'done', **result})
+            result = do_download(url, options, progress_callback=lambda e: q.put(e), cancel_event=cancel_event)
+            if not cancel_event.is_set():
+                q.put({'type': 'done', **result})
         except Exception as e:
-            q.put({'type': 'error', 'message': str(e)[:200]})
+            if not cancel_event.is_set():
+                q.put({'type': 'error', 'message': str(e)[:200]})
 
     t = threading.Thread(target=_worker, daemon=True)
     with _jobs_lock:
-        _jobs[job_id] = {'queue': q, 'thread': t, 'url': url, 'started': time.time()}
+        _jobs[job_id] = {'queue': q, 'thread': t, 'url': url, 'started': time.time(), 'cancel_event': cancel_event}
     t.start()
     return jsonify({'job_id': job_id})
 
@@ -674,6 +735,23 @@ def api_progress(job_id):
 
     return Response(generate(), mimetype='text/event-stream',
                     headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
+
+
+@app.route('/api/cancel/<job_id>', methods=['POST'])
+@app.route('/api/universal/cancel/<job_id>', methods=['POST'])
+def api_cancel(job_id):
+    with _jobs_lock:
+        job = _jobs.get(job_id)
+        if not job:
+            return jsonify({'error': 'Job not found or already completed'}), 404
+        job['cancelled'] = True
+        ce = job.get('cancel_event')
+        if ce:
+            ce.set()
+        q = job.get('queue')
+        if q:
+            q.put({'type': 'error', 'message': 'Download cancelled by user', 'cancelled': True})
+    return jsonify({'success': True, 'message': 'Download cancelled'})
 
 
 @app.route('/api/history')
@@ -730,6 +808,23 @@ def api_set_settings():
         Config.EMBED_THUMBNAIL = bool(data['embed_thumbnail'])
     if 'embed_metadata' in data:
         Config.EMBED_METADATA = bool(data['embed_metadata'])
+    if 'base_dir' in data and os.path.isdir(data['base_dir']):
+        base = data['base_dir']
+        Config.BASE_DIR = base
+        Config.VIDEO_DIR = os.path.join(base, "videos")
+        Config.AUDIO_DIR = os.path.join(base, "audios")
+        Config.IMAGE_DIR = os.path.join(base, "images")
+        Config.TEXT_DIR = os.path.join(base, "text")
+        Config.SUBTITLE_DIR = os.path.join(base, "subtitles")
+        Config.THUMBNAIL_DIR = os.path.join(base, "thumbnails")
+        Config.UNKNOWN_DIR = os.path.join(base, "unknown")
+        Config.FILES_DIR = os.path.join(base, "files")
+        Config.STREAM_DIR = os.path.join(base, "streams")
+        Config.MUSIC_DIR = os.path.join(base, "music")
+        Config.CDM_DIR = os.path.join(base, "cdm")
+        Config.TEMP_DIR = os.path.join(base, "temp")
+        Config.COOKIE_DIR = os.path.join(base, "cookies")
+        Config.init_directories()
     try:
         Config.save_settings()
     except Exception:
@@ -737,11 +832,74 @@ def api_set_settings():
     return jsonify({'status': 'ok'})
 
 
-@app.route('/api/search/online')
+@app.route('/api/open-folder', methods=['GET', 'POST'])
+def api_open_folder():
+    path = request.args.get('path')
+    if not path and request.is_json:
+        path = (request.get_json(silent=True) or {}).get('path')
+    target_dir = path or Config.BASE_DIR
+    if not os.path.exists(target_dir):
+        try:
+            os.makedirs(target_dir, exist_ok=True)
+        except Exception:
+            pass
+    try:
+        if sys.platform == 'win32':
+            os.startfile(target_dir)
+        elif sys.platform == 'darwin':
+            subprocess.Popen(['open', target_dir])
+        else:
+            subprocess.Popen(['xdg-open', target_dir])
+        return jsonify({'success': True, 'path': target_dir})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e), 'path': target_dir}), 500
+
+
+@app.route('/api/history/clear', methods=['POST'])
+def api_clear_history():
+    if not db:
+        return jsonify({'success': False, 'error': 'Database not available'}), 500
+    try:
+        with db._lock:
+            with db._cursor() as c:
+                c.execute("DELETE FROM downloads")
+        return jsonify({'success': True})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/api/system-status', methods=['GET'])
+def api_system_status():
+    from utils import get_free_space_mb
+    free_mb = get_free_space_mb(Config.BASE_DIR)
+    return jsonify({
+        'yt_dlp_version': YTDLP_VERSION,
+        'ffmpeg_available': check_ffmpeg(),
+        'playwright_available': PLAYWRIGHT_AVAILABLE,
+        'universal_available': UNIVERSAL_AVAILABLE,
+        'search_available': SEARCH_ENGINE_AVAILABLE,
+        'spotiflac_available': SPOTIFLAC_AVAILABLE,
+        'base_dir': Config.BASE_DIR,
+        'video_dir': Config.VIDEO_DIR,
+        'audio_dir': Config.AUDIO_DIR,
+        'music_dir': Config.MUSIC_DIR,
+        'unknown_dir': getattr(Config, 'UNKNOWN_DIR', os.path.join(Config.BASE_DIR, 'unknown')),
+        'free_space_mb': free_mb,
+        'free_space_str': format_size(free_mb * 1024 * 1024) if free_mb else 'Available',
+    })
+
+
+@app.route('/api/search/online', methods=['GET', 'POST'])
 def api_search_online():
-    query = request.args.get('q', '').strip()
-    search_type = request.args.get('type', 'all').strip()
-    limit = request.args.get('limit', 20, type=int)
+    if request.method == 'POST':
+        data = request.get_json(force=True, silent=True) or {}
+        query = (data.get('q') or data.get('query') or '').strip()
+        search_type = (data.get('type') or data.get('platform') or 'all').strip()
+        limit = int(data.get('limit', 20))
+    else:
+        query = request.args.get('q', '').strip()
+        search_type = request.args.get('type', 'all').strip()
+        limit = request.args.get('limit', 20, type=int)
     if not query:
         return jsonify({'results': []})
     if not SEARCH_ENGINE_AVAILABLE:
@@ -791,6 +949,7 @@ def api_download_selected():
 
     job_id = str(uuid.uuid4())[:8]
     q = Queue()
+    cancel_event = threading.Event()
 
     def _worker():
         try:
@@ -800,6 +959,8 @@ def api_download_selected():
 
             downloaded_count = 0
             for idx, item in enumerate(items, 1):
+                if cancel_event.is_set():
+                    return
                 track_url = item.get('url')
                 track_title = item.get('title', f'Track {idx}')
                 q.put({
@@ -809,7 +970,7 @@ def api_download_selected():
                     'message': f'[{idx}/{total}] Downloading: {track_title}...',
                 })
 
-                if downloader and SpotiFLACDownloader.is_spotify_url(track_url):
+                if downloader and (SpotiFLACDownloader.is_spotify_url(track_url) or (track_url or '').startswith('track:')):
                     res = downloader.download_url(track_url, quality=quality)
                     if res:
                         downloaded_count += 1
@@ -827,9 +988,16 @@ def api_download_selected():
                                     pass
                 else:
                     # Fallback to standard yt-dlp download
-                    dl_res = do_download(track_url, {'mode': 'audio', 'audio_format': 'flac' if quality == 'flac' else 'mp3'})
+                    dl_res = do_download(
+                        track_url,
+                        {'mode': 'audio', 'audio_format': 'flac' if quality == 'flac' else 'mp3'},
+                        cancel_event=cancel_event,
+                    )
                     if dl_res.get('status') == 'complete':
                         downloaded_count += 1
+
+            if cancel_event.is_set():
+                return
 
             q.put({
                 'type': 'complete',
@@ -840,11 +1008,12 @@ def api_download_selected():
             })
             q.put({'type': 'done', 'status': 'complete', 'downloaded_count': downloaded_count})
         except Exception as e:
-            q.put({'type': 'error', 'message': str(e)[:200]})
+            if not cancel_event.is_set():
+                q.put({'type': 'error', 'message': str(e)[:200]})
 
     t = threading.Thread(target=_worker, daemon=True)
     with _jobs_lock:
-        _jobs[job_id] = {'queue': q, 'thread': t, 'url': 'batch-playlist', 'started': time.time()}
+        _jobs[job_id] = {'queue': q, 'thread': t, 'url': 'batch-playlist', 'started': time.time(), 'cancel_event': cancel_event}
     t.start()
     return jsonify({'job_id': job_id})
 
@@ -915,6 +1084,7 @@ def api_universal_download():
 
     job_id = str(uuid.uuid4())[:8]
     q = Queue()
+    cancel_event = threading.Event()
 
     def _uni_worker():
         try:
@@ -949,6 +1119,8 @@ def api_universal_download():
             sel_res = int(res_val) if (res_val and str(res_val).isdigit()) else None
 
             def _uni_prog(p):
+                if cancel_event.is_set():
+                    return
                 status = p.get('status')
                 pct = p.get('percent', 0.0)
                 if status == 'downloading':
@@ -978,8 +1150,12 @@ def api_universal_download():
                 audio_only=bool(data.get('audio_only', False)),
                 selected_subtitles=data.get('selected_subtitles'),
                 output_format=data.get('output_format', 'mkv'),
-                progress_cb=_uni_prog
+                progress_cb=_uni_prog,
+                cancel_check=cancel_event.is_set,
             )
+
+            if cancel_event.is_set():
+                return
 
             if success and os.path.exists(res):
                 filesize = os.path.getsize(res)
@@ -994,11 +1170,12 @@ def api_universal_download():
             else:
                 q.put({'type': 'error', 'message': res or 'Universal download failed'})
         except Exception as e:
-            q.put({'type': 'error', 'message': str(e)})
+            if not cancel_event.is_set():
+                q.put({'type': 'error', 'message': str(e)})
 
     t = threading.Thread(target=_uni_worker, daemon=True)
     with _jobs_lock:
-        _jobs[job_id] = {'queue': q, 'thread': t, 'url': stream_url, 'started': time.time()}
+        _jobs[job_id] = {'queue': q, 'thread': t, 'url': stream_url, 'started': time.time(), 'cancel_event': cancel_event}
     t.start()
     return jsonify({'job_id': job_id})
 
@@ -1008,12 +1185,13 @@ def api_universal_download():
 # ============================================================================
 
 if __name__ == '__main__':
-    print("\n  ==========================================")
-    print("       VAULT — Media Downloader Web UI")
-    print(f"    yt-dlp: {'✓ ' + YTDLP_VERSION if YTDLP_OK else '✗ NOT FOUND':>24}")
-    print(f"    FFmpeg: {'✓ Available' if check_ffmpeg() else '✗ Not found':>24}")
-    print("          http://localhost:5000")
-    print("  ==========================================\n")
+    from utils import safe_print
+    safe_print("\n  ==========================================")
+    safe_print("       VAULT - Media Downloader Web UI")
+    safe_print(f"    yt-dlp: {'[OK] ' + YTDLP_VERSION if YTDLP_OK else '[X] NOT FOUND':>24}")
+    safe_print(f"    FFmpeg: {'[OK] Available' if check_ffmpeg() else '[X] Not found':>24}")
+    safe_print("          http://localhost:5000")
+    safe_print("  ==========================================\n")
 
     if not YTDLP_OK:
         print("  [!] yt-dlp not found. Install: pip install yt-dlp")

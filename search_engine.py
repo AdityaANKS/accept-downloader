@@ -297,11 +297,27 @@ class MediaSearchEngine:
         return items[:limit]
 
     @classmethod
-    def search(cls, query: str, search_type: str = "spotify", limit: int = 20) -> List[SearchResultItem]:
+    def search(cls, query: str, search_type: str = "all", limit: int = 20) -> List[SearchResultItem]:
         """
-        Spotify-dedicated search endpoint returning Spotify music tracks, albums, and artists.
+        Unified search across music (iTunes / LRCLIB / YouTube Music) and videos (YouTube).
         """
-        return cls.search_music(query, limit=limit)
+        st = (search_type or "all").strip().lower()
+        if st == "video":
+            return cls.search_video(query, limit=limit)
+        if st in ("music", "spotify", "audio"):
+            return cls.search_music(query, limit=limit)
+
+        # 'all': combine music and video results
+        half = max(1, limit // 2)
+        music_items = cls.search_music(query, limit=half)
+        video_items = cls.search_video(query, limit=limit - len(music_items) if len(music_items) < limit else half)
+        combined: List[SearchResultItem] = []
+        for idx in range(max(len(music_items), len(video_items))):
+            if idx < len(music_items):
+                combined.append(music_items[idx])
+            if idx < len(video_items):
+                combined.append(video_items[idx])
+        return combined[:limit]
 
     # ========================================================================
     # DEEP METADATA INSPECTION
@@ -371,6 +387,8 @@ class MediaSearchEngine:
                 "release_year": year,
                 "has_synced_lyrics": bool(synced),
                 "has_plain_lyrics": bool(plain),
+                "synced_lyrics": synced or "",
+                "plain_lyrics": plain or "",
                 "lyrics_preview": lyrics_preview,
                 "audio_formats": ["FLAC Lossless (Studio Master)", "MP3 320 kbps (Extreme)", "AAC 256 kbps"],
             })
@@ -401,6 +419,8 @@ class MediaSearchEngine:
                     )
                     info["has_synced_lyrics"] = bool(synced)
                     info["has_plain_lyrics"] = bool(plain)
+                    info["synced_lyrics"] = synced or ""
+                    info["plain_lyrics"] = plain or ""
                     if synced:
                         lines = [l for l in synced.splitlines() if l.strip()]
                         info["lyrics_preview"] = "\n".join(lines[:6])
@@ -415,7 +435,7 @@ class MediaSearchEngine:
                         "duration_str": f"{resolved.total_tracks} tracks",
                         "thumbnail": resolved.cover_url,
                         "platform": "Spotify",
-                        "media_type": resolved.collection_type,
+                        "media_type": resolved.type,
                         "is_playlist": True,
                         "track_count": resolved.total_tracks,
                         "tracks": [t.to_dict() for t in resolved.tracks],

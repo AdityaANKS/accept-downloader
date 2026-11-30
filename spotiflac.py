@@ -624,7 +624,6 @@ class SpotiFLACDownloader:
             'fragment_retries': 50,
             'continuedl': True,
             'remote_components': ['ejs:github'],
-            'extractor_args': {'youtube': {'player_client': ['mweb', 'web']}},
         }
         if js_runtimes:
             ydl_opts['js_runtimes'] = js_runtimes

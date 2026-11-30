@@ -125,7 +125,8 @@ from utils import (
     check_ffmpeg, get_free_space_mb, find_file,
     clear_screen, get_logger, ensure_directory,
     ProgressTracker, is_valid_url,
-    is_internet_available, is_network_error, wait_for_internet_connection
+    is_internet_available, is_network_error, wait_for_internet_connection,
+    parse_clip_range, format_timestamp_tag
 )
 UTILS_AVAILABLE = True
 
@@ -566,6 +567,42 @@ class MediaDownloader:
         if self.js_runtimes:
             opts["js_runtimes"] = self.js_runtimes
 
+    def _apply_power_features(
+        self,
+        opts: Dict,
+        *,
+        allow_postprocessors: bool = True,
+        clip_range: Optional[Tuple[float, float]] = None,
+    ) -> None:
+        """Apply cookiefile, clip trimming, SponsorBlock, and chapter-split options."""
+        cookies_file = getattr(Config, "COOKIES_FILE", "")
+        if cookies_file and os.path.isfile(cookies_file):
+            opts["cookiefile"] = cookies_file
+
+        if clip_range:
+            start_s, end_s = clip_range
+            opts["download_ranges"] = yt_dlp.utils.download_range_func(None, [(start_s, end_s)])
+            opts["force_keyframes_at_cuts"] = True
+            opts.pop("download_archive", None)
+            if "outtmpl" in opts and isinstance(opts["outtmpl"], str) and ".%(ext)s" in opts["outtmpl"]:
+                tag = f"[{format_timestamp_tag(start_s)}-{format_timestamp_tag(end_s)}]"
+                opts["outtmpl"] = opts["outtmpl"].replace(".%(ext)s", f" {tag}.%(ext)s")
+
+        if not allow_postprocessors:
+            return
+
+        if getattr(Config, "SPONSORBLOCK_ENABLED", False):
+            cats = list(getattr(Config, "SPONSORBLOCK_CATEGORIES", ["sponsor", "selfpromo", "interaction"]))
+            existing_pps = opts.get("postprocessors", [])
+            sb_pps = [
+                {"key": "SponsorBlock", "categories": cats, "when": "after_filter"},
+                {"key": "ModifyChapters", "remove_sponsor_segments": cats},
+            ]
+            opts["postprocessors"] = sb_pps + existing_pps
+
+        if getattr(Config, "SPLIT_CHAPTERS", False):
+            opts.setdefault("postprocessors", []).append({"key": "FFmpegSplitChapters", "force_keyframes": False})
+
     def _select_video_format_id(self, info: Dict, max_height: Optional[int]) -> Tuple[Optional[str], Optional[int]]:
         """Pick a concrete format id (or video+audio ids) matching max_height"""
         formats = info.get("formats") or []
@@ -769,7 +806,10 @@ class MediaDownloader:
             opts['writeautomaticsub'] = True
             opts['subtitleslangs'] = subtitle_langs or Config.SUBTITLE_LANGUAGES
             opts['subtitlesformat'] = 'srt'
-        
+
+        self._apply_js_runtimes(opts)
+        self._apply_power_features(opts, allow_postprocessors=True)
+
         return opts
 
     def get_info(self, url: str) -> Optional[Dict]:
@@ -795,9 +835,7 @@ class MediaDownloader:
             'ignore_no_formats_error': True,
         }
         self._apply_js_runtimes(opts)
-        
-        if platform == Platform.YOUTUBE:
-            pass  # Let yt-dlp use its default client order
+        self._apply_power_features(opts, allow_postprocessors=False)
         
         # process=False skips format selection entirely — avoids
         # "Requested format is not available" errors during preview.
@@ -845,9 +883,7 @@ class MediaDownloader:
             'ignore_no_formats_error': True,
         }
         self._apply_js_runtimes(opts)
-
-        if platform == Platform.YOUTUBE:
-            pass  # Let yt-dlp use its default client order
+        self._apply_power_features(opts, allow_postprocessors=False)
 
         info = None
         # Try cookies then direct (silently)
@@ -1220,7 +1256,8 @@ class MediaDownloader:
                     embed_metadata: bool = True,
                     subtitles: bool = False,
                     subtitle_langs: List[str] = None,
-                    prompt_redownload: bool = True) -> Optional[str]:
+                    prompt_redownload: bool = True,
+                    clip_range: Optional[Tuple[float, float]] = None) -> Optional[str]:
         """Download video - FAST version with quick timeout"""
         
         _dl_t0 = _dl_start_time or time.time()
@@ -1287,6 +1324,8 @@ class MediaDownloader:
             base_opts['sleep_interval_requests'] = 1  # Helps bypass subtitle rate limiting (429 Too Many Requests)
             base_opts.setdefault('postprocessors', []).append({'key': 'FFmpegSubtitlesConvertor', 'format': 'srt'})
             base_opts.setdefault('postprocessors', []).append({'key': 'FFmpegEmbedSubtitle'})
+
+        self._apply_power_features(base_opts, allow_postprocessors=True, clip_range=clip_range)
         
         info = None
         working_opts = None
@@ -1491,7 +1530,8 @@ class MediaDownloader:
                     filename: str = None,
                     embed_thumbnail: bool = True,
                     embed_metadata: bool = True,
-                    prompt_redownload: bool = True) -> Optional[str]:
+                    prompt_redownload: bool = True,
+                    clip_range: Optional[Tuple[float, float]] = None) -> Optional[str]:
         """Download audio - FAST version"""
         
         self.progress.reset()
@@ -1535,6 +1575,8 @@ class MediaDownloader:
             base_opts['postprocessors'].append({'key': 'EmbedThumbnail'})
         if embed_metadata:
             base_opts['postprocessors'].append({'key': 'FFmpegMetadata', 'add_metadata': True})
+
+        self._apply_power_features(base_opts, allow_postprocessors=True, clip_range=clip_range)
         
         info = None
         working_opts = None
@@ -1931,6 +1973,8 @@ class MediaDownloader:
                 if Config.EMBED_METADATA:
                     item_opts.setdefault('postprocessors', []).append({'key': 'FFmpegMetadata', 'add_metadata': True})
 
+            self._apply_power_features(item_opts, allow_postprocessors=True)
+
             # Download with retry
             max_retries = 2
             success = False
@@ -1987,6 +2031,14 @@ class MediaDownloader:
                 fsize = os.path.getsize(fp) if fp and os.path.exists(fp) else 0
                 total_bytes += fsize
                 downloaded.append(fp or outtmpl)
+                try:
+                    self.db.add_download(
+                        url=video_url, platform=platform.value, title=video_title,
+                        filesize=fsize, filepath=fp or outtmpl,
+                        media_type=media_type, status='complete'
+                    )
+                except Exception:
+                    pass
 
                 elapsed = time.time() - t_start
                 size_str = format_size(fsize) if fsize else "complete"
@@ -2126,7 +2178,8 @@ class MediaDownloader:
             'windowsfilenames': True,
         }
         self._apply_js_runtimes(opts)
-        
+        self._apply_power_features(opts, allow_postprocessors=False)
+
         try:
             print(f"\n  Fetching subtitles ({', '.join(languages)})...")
             
@@ -2150,7 +2203,7 @@ class MediaDownloader:
             if files:
                 print(f"  ✅ Saved: {len(files)} file(s)")
                 for f in files:
-                    if SUBTITLE_AI_AVAILABLE and f.endswith('.srt'):
+                    if SUBTITLE_AI_AVAILABLE and getattr(Config, 'CLEAN_SUBTITLES', True) and f.endswith('.srt'):
                         try:
                             clean_subtitle_file(f, f)
                             print(f"    📄 {os.path.basename(f)} (cleaned with Subtitle AI)")
@@ -2448,6 +2501,9 @@ class DownloaderCLI:
             'organize_by_playlist': True,
             'auto_subtitles': False,
             'geo_bypass': True,
+            'sponsorblock': False,
+            'split_chapters': False,
+            'clean_subtitles': True,
         }
         self._load_feature_settings()
     
@@ -2485,11 +2541,14 @@ class DownloaderCLI:
         else:
             Config.DOWNLOAD_ARCHIVE = None
         
-        # Sync embed settings
+        # Sync embed & power feature settings
         Config.EMBED_THUMBNAIL = self.features.get('embed_thumbnail', True)
         Config.EMBED_METADATA = self.features.get('embed_metadata', True)
         Config.ORGANIZE_BY_PLATFORM = self.features.get('organize_by_platform', True)
         Config.ORGANIZE_BY_PLAYLIST = self.features.get('organize_by_playlist', True)
+        Config.SPONSORBLOCK_ENABLED = self.features.get('sponsorblock', False)
+        Config.SPLIT_CHAPTERS = self.features.get('split_chapters', False)
+        Config.CLEAN_SUBTITLES = self.features.get('clean_subtitles', True)
     
     def print_header(self):
         print(f"""
@@ -2539,6 +2598,8 @@ MAIN MENU:
     22. SpotiFLAC Lossless Music    🎵 Spotify / FLAC / 320k / Lyrics
     23. Spotify Search & Explorer   🎵 Browse Songs, Albums, Playlists & Synced Lyrics
     24. Unknown Media Sniffer       🌐 Webpage & Embedded Player (Video+Audio+Subs)
+    25. Playlist Watchlist Sync     🔁 Track & Sync New Items from Saved Playlists
+    26. Local Media Tools (FFmpeg)  ✂️ Convert, Extract Audio, Trim, Normalize, Subs
     
     0.  Exit
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -3013,9 +3074,22 @@ MAIN MENU:
                 subs = True
             else:
                 print("  No subtitles selected.")
-        
+        elif self.features.get('auto_subtitles', False):
+            subs = True
+
+        # Optional clip / timestamp trimming
+        clip_range = None
+        clip_input = input("  Clip range (e.g. 01:15-02:40, Enter for full): ").strip()
+        if clip_input:
+            clip_range = parse_clip_range(clip_input)
+            if not clip_range:
+                print("  ⚠ Invalid range format (expected start-end like 01:15-02:40); downloading full video.")
+
         try:
-            self.downloader.download_video(url, quality=quality, subtitles=subs, subtitle_langs=subtitle_langs)
+            self.downloader.download_video(
+                url, quality=quality, subtitles=subs,
+                subtitle_langs=subtitle_langs, clip_range=clip_range
+            )
         except DownloadError as e:
             print(f"\n  \u2717 Error: {e}")
         
@@ -3089,9 +3163,16 @@ MAIN MENU:
                     return
         
         fmt = self.get_audio_format()
-        
+
+        clip_range = None
+        clip_input = input("  Clip range (e.g. 01:15-02:40, Enter for full): ").strip()
+        if clip_input:
+            clip_range = parse_clip_range(clip_input)
+            if not clip_range:
+                print("  ⚠ Invalid range format; downloading full audio.")
+
         try:
-            self.downloader.download_audio(url, audio_format=fmt)
+            self.downloader.download_audio(url, audio_format=fmt, clip_range=clip_range)
         except DownloadError as e:
             print(f"\n  \u2717 Error: {e}")
         
@@ -3216,6 +3297,7 @@ MAIN MENU:
         print(f"\n  {'═' * 55}")
         print("  CURRENT SETTINGS")
         print(f"  {'─' * 55}")
+        print(f"  Base Directory:       {Config.BASE_DIR}")
         print(f"  Video Directory:      {Config.VIDEO_DIR}")
         print(f"  Audio Directory:      {Config.AUDIO_DIR}")
         print(f"  Thumbnail Directory:  {Config.THUMBNAIL_DIR}")
@@ -3230,7 +3312,11 @@ MAIN MENU:
         print(f"  Background Pre-DL:    {'ON' if self.features.get('bg_predownload') else 'OFF'}")
         print(f"  Geo Bypass:           {'ON' if self.features.get('geo_bypass', True) else 'OFF'}")
         print(f"  Auto Subtitles:       {'ON' if self.features.get('auto_subtitles') else 'OFF'}")
+        print(f"  SponsorBlock Skip:    {'ON' if self.features.get('sponsorblock') else 'OFF'}")
+        print(f"  Split by Chapters:    {'ON' if self.features.get('split_chapters') else 'OFF'}")
+        print(f"  Clean Subtitles (AI): {'ON' if self.features.get('clean_subtitles', True) else 'OFF'}")
         print(f"  Output Template:      {Config.OUTPUT_TEMPLATE}")
+        print(f"  Cookies File:         {Config.COOKIES_FILE or 'None (browser auto-probe)'}")
         print(f"  {'─' * 55}")
         print(f"  yt-dlp Version:       {YTDLP_VERSION or 'Not installed'}")
         print(f"  Free Disk Space:      {get_free_space_mb(Config.BASE_DIR)} MB")
@@ -3687,6 +3773,9 @@ MAIN MENU:
                 'bg_predownload':       'Background Pre-Download (paste URL at menu)',
                 'auto_subtitles':       'Auto-download Subtitles',
                 'geo_bypass':           'Geo-restriction Bypass',
+                'sponsorblock':         'SponsorBlock (remove sponsor segments)',
+                'split_chapters':       'Split Media by Chapters (FFmpeg)',
+                'clean_subtitles':      'Clean Subtitles with Subtitle AI',
             }
             
             keys = list(labels.keys())
@@ -3697,7 +3786,7 @@ MAIN MENU:
             
             # Group: Download Options
             print("  DOWNLOAD OPTIONS:")
-            dl_keys = ['embed_thumbnail', 'embed_metadata', 'auto_subtitles']
+            dl_keys = ['embed_thumbnail', 'embed_metadata', 'auto_subtitles', 'clean_subtitles', 'sponsorblock', 'split_chapters']
             for key in dl_keys:
                 idx = keys.index(key) + 1
                 state = 'ON' if self.features.get(key, False) else 'OFF'
@@ -3727,6 +3816,8 @@ MAIN MENU:
             print(f"   {total + 1}. Enable All")
             print(f"   {total + 2}. Disable All")
             print(f"   {total + 3}. Change Output Template")
+            print(f"   {total + 4}. Change Base Download Directory")
+            print(f"   {total + 5}. Set / Clear cookies.txt File")
             print(f"    0. Back")
             print(f"  {'═' * 60}")
             
@@ -3749,7 +3840,31 @@ MAIN MENU:
                 new_tmpl = input("  New template (empty to keep): ").strip()
                 if new_tmpl:
                     Config.OUTPUT_TEMPLATE = new_tmpl
+                    Config.save_settings()
                     print(f"  ✓ Template set to: {new_tmpl}")
+            elif choice == str(total + 4):
+                print(f"\n  Current base directory: {Config.BASE_DIR}")
+                new_dir = input("  New base directory (empty to keep): ").strip().strip('"')
+                if new_dir:
+                    if Config.set_base_dir(new_dir):
+                        Config.save_settings()
+                        self.downloader.db = DatabaseManager(Config.DATABASE_PATH)
+                        print(f"  ✓ Base directory updated to: {Config.BASE_DIR}")
+                    else:
+                        print("  ✗ Could not set base directory.")
+            elif choice == str(total + 5):
+                print(f"\n  Current cookies file: {Config.COOKIES_FILE or '(none)'}")
+                cpath = input("  Path to Netscape cookies.txt (or 'clear' to unset): ").strip().strip('"')
+                if cpath.lower() == 'clear':
+                    Config.COOKIES_FILE = ""
+                    Config.save_settings()
+                    print("  ✓ Cookies file cleared.")
+                elif cpath and os.path.isfile(cpath):
+                    Config.COOKIES_FILE = os.path.abspath(cpath)
+                    Config.save_settings()
+                    print(f"  ✓ Cookies file set to: {Config.COOKIES_FILE}")
+                elif cpath:
+                    print(f"  ✗ File not found: {cpath}")
             else:
                 try:
                     idx = int(choice) - 1
@@ -4090,6 +4205,253 @@ MAIN MENU:
         self.print_header()
         UniversalMediaDownloader().interactive_cli(url)
 
+    def _sync_watchlist_entry(self, entry: Dict) -> None:
+        """Download only new items from a saved watchlist playlist/channel."""
+        url = entry['url']
+        mode = entry.get('media_type', 'video')
+        quality = entry.get('quality', '1080p')
+        audio_fmt = entry.get('audio_format', 'mp3')
+        title = entry.get('title') or url[:45]
+        print(f"\n  🔁 Syncing [{mode.upper()}]: {title}")
+        self.downloader.download_playlist(
+            url,
+            quality=quality,
+            audio_only=(mode == 'audio'),
+            audio_format=audio_fmt,
+            skip_existing=True,
+        )
+        self.downloader.db.update_watchlist_sync(entry['id'])
+
+    def handle_watchlist(self):
+        """Option 25: Playlist & Channel Smart Watchlist Sync."""
+        while True:
+            items = self.downloader.db.get_watchlist()
+            print(f"\n  {'═' * 65}")
+            print(f"  PLAYLIST & CHANNEL WATCHLIST ({len(items)} saved)")
+            print(f"  {'─' * 65}")
+            if not items:
+                print("  No playlists or channels watched yet.")
+            else:
+                for idx, it in enumerate(items, 1):
+                    lbl = (it.get('title') or it['url'])[:36]
+                    mode = f"{it.get('media_type', 'video')}/{it.get('audio_format') if it.get('media_type') == 'audio' else it.get('quality')}"
+                    synced = (it.get('last_synced') or 'never')[:16].replace('T', ' ')
+                    print(f"  {idx:2}. [{it.get('platform', '?'):8}] {lbl:36} ({mode}) | Synced: {synced}")
+
+            print(f"  {'─' * 65}")
+            print("  1. Add Playlist / Channel")
+            print("  2. Sync ALL (new items only)")
+            print("  3. Sync Specific Item")
+            print("  4. Remove Item")
+            print("  0. Back")
+            print(f"  {'═' * 65}")
+
+            cmd = input("\n  Select: ").strip()
+            if cmd == '0' or not cmd:
+                break
+            elif cmd == '1':
+                url = self.get_url()
+                if not url or url.lower() == 'back':
+                    continue
+                platform = detect_platform(url)
+                title = ""
+                try:
+                    info = self.downloader.get_info(url)
+                    if info:
+                        title = info.get('title', '')
+                except Exception:
+                    pass
+                if not title:
+                    title = input("  Label / Title (optional): ").strip() or url[:50]
+                is_audio = input("  Download mode: (v)ideo or (a)udio? [v]: ").strip().lower() == 'a'
+                if is_audio:
+                    audio_fmt = self.get_audio_format()
+                    wid = self.downloader.db.add_watchlist(
+                        url=url, title=title, platform=platform.value,
+                        media_type='audio', audio_format=audio_fmt
+                    )
+                else:
+                    quality = self.get_quality()
+                    wid = self.downloader.db.add_watchlist(
+                        url=url, title=title, platform=platform.value,
+                        media_type='video', quality=quality
+                    )
+                print(f"  ✓ Added to watchlist (ID #{wid}): {title}")
+            elif cmd == '2':
+                if not items:
+                    print("  Nothing to sync.")
+                    continue
+                for it in items:
+                    try:
+                        self._sync_watchlist_entry(it)
+                    except Exception as e:
+                        print(f"  ✗ Sync failed for {it.get('title') or it['url']}: {e}")
+                input("\n  Sync finished. Press Enter to continue...")
+            elif cmd == '3':
+                if not items:
+                    continue
+                sel = input("  Enter item # to sync: ").strip()
+                if sel.isdigit() and 1 <= int(sel) <= len(items):
+                    try:
+                        self._sync_watchlist_entry(items[int(sel) - 1])
+                    except Exception as e:
+                        print(f"  ✗ Sync failed: {e}")
+                    input("\n  Press Enter to continue...")
+            elif cmd == '4':
+                if not items:
+                    continue
+                sel = input("  Enter item # to remove: ").strip()
+                if sel.isdigit() and 1 <= int(sel) <= len(items):
+                    target = items[int(sel) - 1]
+                    self.downloader.db.remove_watchlist(target['id'])
+                    print(f"  ✓ Removed: {target.get('title') or target['url']}")
+
+    def _gather_recent_local_files(self, limit: int = 15) -> List[str]:
+        """Collect recent media and subtitle files across downloader directories."""
+        media_exts = (
+            '.mp4', '.mkv', '.webm', '.avi', '.mov',
+            '.mp3', '.m4a', '.flac', '.wav', '.opus', '.ogg', '.srt'
+        )
+        dirs = [
+            Config.VIDEO_DIR, Config.AUDIO_DIR, Config.MUSIC_DIR,
+            getattr(Config, 'UNKNOWN_DIR', os.path.join(Config.BASE_DIR, 'unknown')),
+            Config.SUBTITLE_DIR,
+        ]
+        found = []
+        for d in dirs:
+            if not d or not os.path.isdir(d):
+                continue
+            for root, _, files in os.walk(d):
+                for fn in files:
+                    if fn.lower().endswith(media_exts):
+                        found.append(os.path.join(root, fn))
+        found.sort(key=lambda p: os.path.getmtime(p), reverse=True)
+        return found[:limit]
+
+    def handle_local_media_tools(self):
+        """Option 26: Local FFmpeg Media Tools (Convert, Extract Audio, Trim, Normalize, Subs)."""
+        import subprocess
+
+        while True:
+            print(f"\n  {'═' * 65}")
+            print("  LOCAL MEDIA TOOLS (FFmpeg & Subtitle AI)")
+            print(f"  {'─' * 65}")
+            print("  1. Convert Video Format (MP4 / MKV / WebM)")
+            print("  2. Extract Audio (MP3 320k / FLAC / M4A / OPUS)")
+            print("  3. Trim / Cut Clip (start-end timestamp)")
+            print("  4. Normalize Audio Loudness (EBU R128)")
+            print("  5. Clean & Score Subtitle File (.srt via Subtitle AI)")
+            print("  0. Back")
+            print(f"  {'═' * 65}")
+
+            action = input("\n  Select tool: ").strip()
+            if action == '0' or not action:
+                break
+            if action not in ('1', '2', '3', '4', '5'):
+                print("  Invalid choice.")
+                continue
+
+            if action != '5' and not check_ffmpeg():
+                print("\n  ✗ FFmpeg is required for this tool and was not found on PATH.")
+                input("\n  Press Enter to continue...")
+                continue
+
+            recent = self._gather_recent_local_files()
+            if recent:
+                print("\n  Recent files:")
+                for idx, fp in enumerate(recent, 1):
+                    sz = format_size(os.path.getsize(fp))
+                    print(f"    {idx:2}. {os.path.basename(fp)[:48]:48} ({sz})")
+            src = input("\n  Pick # or paste full file path (0 to cancel): ").strip().strip('"')
+            if not src or src == '0':
+                continue
+            if src.isdigit() and 1 <= int(src) <= len(recent):
+                src = recent[int(src) - 1]
+            if not os.path.isfile(src):
+                print(f"  ✗ File not found: {src}")
+                continue
+
+            base, src_ext = os.path.splitext(src)
+
+            if action == '5':
+                if not SUBTITLE_AI_AVAILABLE:
+                    print("  ✗ subtitle_ai.py is not available.")
+                    continue
+                if not src.lower().endswith('.srt'):
+                    print("  ⚠ Subtitle AI works on .srt files.")
+                    continue
+                from subtitle_ai import analyze_subtitle_quality, parse_srt
+                cleaner = SubtitleCleaner()
+                with open(src, 'r', encoding='utf-8', errors='replace') as sf:
+                    entries = parse_srt(sf.read())
+                before = analyze_subtitle_quality(entries)
+                out_srt = f"{base}.cleaned.srt"
+                stats = clean_subtitle_file(src, out_srt)
+                with open(out_srt, 'r', encoding='utf-8', errors='replace') as sf:
+                    after_entries = parse_srt(sf.read())
+                after = analyze_subtitle_quality(after_entries)
+                print(f"\n  ✓ Saved cleaned subtitle: {out_srt}")
+                print(f"  Quality score: {before['score']}/100 -> {after['score']}/100")
+                print(f"  Entries: {stats.get('total_entries', 0)} -> {stats.get('final_entries', 0)}")
+                input("\n  Press Enter to continue...")
+                continue
+
+            cmd = None
+            out_path = ""
+            if action == '1':
+                fmt = input("  Target container (mp4/mkv/webm) [mp4]: ").strip().lower() or 'mp4'
+                if fmt not in ('mp4', 'mkv', 'webm'):
+                    print("  Unsupported format.")
+                    continue
+                out_path = f"{base}_converted.{fmt}"
+                if fmt == 'webm':
+                    cmd = ['ffmpeg', '-y', '-i', src, '-c:v', 'libvpx-vp9', '-crf', '30', '-b:v', '0', '-c:a', 'libopus', out_path]
+                else:
+                    cmd = ['ffmpeg', '-y', '-i', src, '-c', 'copy', out_path]
+            elif action == '2':
+                fmt = input("  Target audio (mp3/flac/m4a/opus) [mp3]: ").strip().lower() or 'mp3'
+                codec_map = {
+                    'mp3': ['-c:a', 'libmp3lame', '-b:a', '320k'],
+                    'flac': ['-c:a', 'flac'],
+                    'm4a': ['-c:a', 'aac', '-b:a', '256k'],
+                    'opus': ['-c:a', 'libopus', '-b:a', '192k'],
+                }
+                if fmt not in codec_map:
+                    print("  Unsupported audio format.")
+                    continue
+                out_path = f"{base}.{fmt}"
+                cmd = ['ffmpeg', '-y', '-i', src, '-vn', *codec_map[fmt], out_path]
+            elif action == '3':
+                rng_raw = input("  Clip range (start-end, e.g. 00:30-01:45): ").strip()
+                rng = parse_clip_range(rng_raw)
+                if not rng:
+                    print("  ✗ Invalid range. Expected e.g. 00:30-01:45.")
+                    continue
+                start_s, end_s = rng
+                tag = f"{format_timestamp_tag(start_s)}-{format_timestamp_tag(end_s)}"
+                out_path = f"{base}_[{tag}]{src_ext}"
+                accurate = input("  Frame-accurate re-encode? (y/n, n = fast stream copy) [n]: ").strip().lower() == 'y'
+                if accurate:
+                    cmd = ['ffmpeg', '-y', '-ss', str(start_s), '-to', str(end_s), '-i', src, out_path]
+                else:
+                    cmd = ['ffmpeg', '-y', '-ss', str(start_s), '-to', str(end_s), '-i', src, '-c', 'copy', out_path]
+            elif action == '4':
+                out_path = f"{base}_normalized{src_ext}"
+                if src_ext.lower() in ('.mp4', '.mkv', '.mov', '.webm'):
+                    cmd = ['ffmpeg', '-y', '-i', src, '-c:v', 'copy', '-af', 'loudnorm', out_path]
+                else:
+                    cmd = ['ffmpeg', '-y', '-i', src, '-af', 'loudnorm', out_path]
+
+            if cmd and out_path:
+                print(f"\n  ⏳ Running FFmpeg -> {os.path.basename(out_path)}...")
+                res = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
+                if res.returncode == 0 and os.path.isfile(out_path):
+                    print(f"  ✓ Done! {out_path} ({format_size(os.path.getsize(out_path))})")
+                else:
+                    err_tail = (res.stderr or "").strip().splitlines()[-3:]
+                    print(f"  ✗ FFmpeg failed: {' | '.join(err_tail)}")
+                input("\n  Press Enter to continue...")
+
     # ==================== MAIN LOOP ====================
     
     def run(self):
@@ -4120,8 +4482,8 @@ MAIN MENU:
             '22': self.handle_spotiflac,
             '23': self.handle_search_explorer,
             '24': self.handle_universal_downloader,
-            '25': self.handle_universal_downloader,
-            '26': self.handle_universal_downloader,
+            '25': self.handle_watchlist,
+            '26': self.handle_local_media_tools,
             '27': self.handle_search_explorer,
             '30': self.handle_universal_downloader,
         }

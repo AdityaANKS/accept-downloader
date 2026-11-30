@@ -876,3 +876,17 @@ def analyze_subtitle_quality(entries: List[SubtitleEntry]) -> Dict:
         'issues': issues,
         'needs_cleaning': score < 85,
     }
+
+
+def clean_subtitle_file(input_path: str, output_path: str = None) -> Dict:
+    """Clean an .srt file in-place (or to output_path) and return cleaner stats."""
+    target = output_path or input_path
+    with open(input_path, 'r', encoding='utf-8', errors='replace') as f:
+        raw = f.read()
+    entries = parse_srt(raw)
+    cleaner = SubtitleCleaner()
+    cleaned = cleaner.clean(entries)
+    out_text = entries_to_srt(cleaned)
+    with open(target, 'w', encoding='utf-8') as f:
+        f.write(out_text)
+    return dict(cleaner.stats)
