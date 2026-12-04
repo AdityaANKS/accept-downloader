@@ -40,10 +40,17 @@ Built on top of [yt-dlp](https://github.com/yt-dlp/yt-dlp), with native integrat
 ### 🎬 Standard Media Downloads (Options 1–7)
 - **Video** — up to 8K@60fps with automatic FFmpeg audio/video merging.
 - **Audio** — MP3, M4A, AAC, FLAC, WAV, OPUS, OGG at up to 320kbps / lossless.
+- **Clip / Timestamp Trimming** — download just a segment (e.g. `01:15-02:40`) from any video or audio URL.
 - **Playlists** — full or partial range downloads with duplicate skip.
 - **Batch Downloads** — download multiple URLs in sequence from file or terminal.
-- **Thumbnails & Subtitles** — separate cover art extraction and multi-language subtitle fetching.
+- **Thumbnails & Subtitles** — separate cover art extraction, multi-language subtitle fetching, and local **Subtitle AI** `.srt` cleaning.
+- **SponsorBlock & Chapter Splitting** — optional toggles in Feature Settings (Option 21) to strip sponsor segments or split videos by chapter.
 - **1000+ Platforms Supported** — YouTube, Instagram, Twitter/X, TikTok, Reddit, Facebook, Vimeo, Twitch, SoundCloud, Dailymotion, Bilibili, and all yt-dlp supported sites.
+
+### 🛠️ CLI Power Tools & Watchlist Sync (Options 25–27)
+- **Playlist Watchlist Sync (Option 25)** — save YouTube or Spotify playlists/channels in SQLite and sync only newly added items on demand.
+- **Local Media Tools (Option 26)** — convert video containers (`MP4`/`MKV`/`WebM`), extract audio (`MP3 320k`/`FLAC`/`M4A`/`OPUS`), trim local clips, normalize loudness (`EBU R128`), and clean/score `.srt` subtitles.
+- **One-Click FFmpeg Installer (Option 27)** — automatically downloads and verifies the latest stable FFmpeg & FFprobe into `~/downloader/bin/`; if FFmpeg is missing when you start any download, the CLI prompts `(y/n)` to install it automatically.
 
 ### 💻 Modern Web UI Dashboard (`web/app.py`)
 - **Fast, Dark-Themed UI** — built with modern Tailwind CSS and vanilla JavaScript.
@@ -68,7 +75,7 @@ Built on top of [yt-dlp](https://github.com/yt-dlp/yt-dlp), with native integrat
 ## Requirements
 
 - Python 3.10+
-- [FFmpeg](https://ffmpeg.org/download.html) (must be on your system `PATH`)
+- [FFmpeg](https://ffmpeg.org/download.html) (on system `PATH`, **or auto-installed** into `~/downloader/bin/` via Option 27 or the download-time prompt)
 - [Playwright](https://playwright.dev/) (for Universal Webpage Sniffer)
 
 ---
@@ -136,11 +143,14 @@ MAIN MENU:
     19. Clear Temp Files
     20. Update yt-dlp
     21. Feature Settings
+    27. Install / Update FFmpeg    🎬 Auto-download latest stable FFmpeg
     
   ADVANCED & LOSSLESS DOWNLOADS:
     22. SpotiFLAC Lossless Music    🎵 Spotify / FLAC / 320k / Lyrics
     23. Spotify Search & Explorer   🎵 Browse Songs, Albums, Playlists & Synced Lyrics
     24. Unknown Media Sniffer       🌐 Webpage & Embedded Player (Video+Audio+Subs)
+    25. Playlist Watchlist Sync     🔁 Track & Sync New Items from Saved Playlists
+    26. Local Media Tools (FFmpeg)  ✂️ Convert, Extract Audio, Trim, Normalize, Subs
     
     0.  Exit
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -186,12 +196,13 @@ By default, files are organized into dedicated category directories inside your 
 ├── thumbnails/         ← Downloaded artwork & cover files
 ├── subtitles/          ← Standalone subtitle files (.srt, .vtt)
 ├── cookies/            ← Ephemeral Netscape cookies
+├── bin/                ← Auto-installed FFmpeg & FFprobe binaries (Option 27)
 ├── downloader.db       ← SQLite history database
 └── downloader.log      ← Application logs
 ```
 
 ### Changing the Download Directory
-You can set a custom storage directory in the CLI settings (Option 9) or by creating a `~/.downloader_settings.json` file:
+You can set a custom storage directory or `cookies.txt` path in **Feature Settings (Option 21)** or by creating a `~/.downloader_settings.json` file:
 
 ```json
 {
@@ -213,6 +224,8 @@ utils.py               — Helpers: sanitization, size formatting, notifications
 spotiflac.py           — SpotiFLAC lossless music engine (FLAC / 320k / LRCLIB lyrics)
 search_engine.py       — Unified search engine & playlist track explorer
 universal_downloader.py — Universal sniffer & unscrambler for unknown web players & iframes
+site_recipes.py        — Fast API synthesizer & stream cipher decoders (site_recipes.json)
+subtitle_ai.py         — Local rule-based subtitle cleaner & language recommender
 ml_logger.py           — Structured JSONL telemetry logger for machine learning
 web/                   — Modern Flask Web UI
 ├── app.py             — Backend API server & SSE progress broadcaster
