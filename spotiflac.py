@@ -599,24 +599,70 @@ class SpotiFLACDownloader:
 
         if progress_callback:
             progress_callback({
-                "status": "searching",
+                "status": "resolving",
+                "phase": "resolve",
+                "indeterminate": True,
                 "track": track.title,
                 "artist": track.artist_str,
-                "progress": 10,
+                "progress": 0,
+                "speed": 0,
+                "downloaded": 0,
+                "total": 0,
+                "eta": 0,
                 "message": f"Searching audio stream for '{track.artist_str} - {track.title}'...",
             })
 
         # 1. Search high quality audio stream using yt-dlp
-        search_query = f"ytsearch1:{track.artist_str} - {track.title} audio"
         temp_dir = tempfile.mkdtemp(prefix="spotiflac_")
         temp_audio = os.path.join(temp_dir, f"raw_audio.%(ext)s")
 
         node_path = shutil.which("node") or r"C:\Program Files\nodejs\node.exe"
         js_runtimes = {"node": {"path": node_path}} if os.path.exists(node_path) else {}
 
+        def _sf_yt_hook(d):
+            if not progress_callback:
+                return
+            st = d.get('status', '')
+            if st == 'downloading':
+                downloaded = d.get('downloaded_bytes', 0) or 0
+                total = d.get('total_bytes') or d.get('total_bytes_estimate') or 0
+                speed = d.get('speed') or 0
+                eta = d.get('eta') or 0
+                pct = round((downloaded / total) * 100, 1) if total > 0 else 0
+                progress_callback({
+                    "status": "downloading",
+                    "phase": "download",
+                    "indeterminate": total <= 0,
+                    "track": track.title,
+                    "artist": track.artist_str,
+                    "progress": pct,
+                    "downloaded": downloaded,
+                    "total": total,
+                    "filesize": total or downloaded,
+                    "speed": speed,
+                    "eta": eta,
+                    "message": f"Downloading audio stream: {track.title}",
+                })
+            elif st == 'finished':
+                total = d.get('total_bytes') or d.get('downloaded_bytes') or 0
+                progress_callback({
+                    "status": "transcoding",
+                    "phase": "postprocess",
+                    "indeterminate": True,
+                    "track": track.title,
+                    "artist": track.artist_str,
+                    "progress": 99,
+                    "downloaded": total,
+                    "total": total,
+                    "speed": 0,
+                    "eta": 0,
+                    "message": "Audio stream downloaded — preparing cover art & lyrics...",
+                })
+
         ydl_opts = {
             'format': 'bestaudio/best',
             'outtmpl': temp_audio,
+            'progress_hooks': [_sf_yt_hook],
             'quiet': True,
             'no_warnings': True,
             'noplaylist': True,
@@ -627,40 +673,63 @@ class SpotiFLACDownloader:
         }
         if js_runtimes:
             ydl_opts['js_runtimes'] = js_runtimes
+        if getattr(Config, 'COOKIES_FILE', None) and os.path.exists(Config.COOKIES_FILE):
+            ydl_opts['cookiefile'] = Config.COOKIES_FILE
+
+        search_queries = [
+            f"ytsearch1:{track.artist_str} - {track.title} audio",
+            f"ytsearch1:{track.artist_str} - {track.title} topic",
+            f"ytsearch1:{track.artist_str} - {track.title}",
+            f"scsearch1:{track.artist_str} - {track.title}",
+        ]
 
         try:
-            while True:
-                try:
-                    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                        info = ydl.extract_info(search_query, download=True)
-                        if not info or not info.get('entries'):
-                            search_query2 = f"ytsearch1:{track.artist_str} - {track.title}"
-                            info = ydl.extract_info(search_query2, download=True)
-                    break
-                except Exception as e_track:
-                    if is_network_error(e_track) or not is_internet_available():
-                        if progress_callback:
-                            progress_callback({
-                                "status": "paused_offline",
-                                "message": "⚠️ Internet lost! SpotiFLAC download paused... Waiting for connection.",
-                            })
-                        wait_for_internet_connection(task_name=f"{track.artist_str} - {track.title}")
-                        continue
-                    search_query2 = f"ytsearch1:{track.artist_str} - {track.title}"
+            last_error = None
+            downloaded_files = []
+            for idx, sq in enumerate(search_queries):
+                if idx > 0 and progress_callback:
+                    progress_callback({
+                        "status": "resolving",
+                        "phase": "resolve",
+                        "indeterminate": True,
+                        "track": track.title,
+                        "artist": track.artist_str,
+                        "progress": 0,
+                        "message": f"Trying alternate source ({idx + 1}/{len(search_queries)})...",
+                    })
+                while True:
                     try:
                         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                            info = ydl.extract_info(search_query2, download=True)
+                            info = ydl.extract_info(sq, download=True)
                         break
-                    except Exception as e2:
-                        if is_network_error(e2) or not is_internet_available():
+                    except Exception as e_track:
+                        last_error = e_track
+                        if is_network_error(e_track) or not is_internet_available():
+                            if progress_callback:
+                                progress_callback({
+                                    "status": "paused_offline",
+                                    "phase": "download",
+                                    "message": "Internet connection lost! SpotiFLAC download paused... Waiting to reconnect.",
+                                })
                             wait_for_internet_connection(task_name=f"{track.artist_str} - {track.title}")
                             continue
                         break
 
-            # Find the downloaded temp audio file
-            downloaded_files = [os.path.join(temp_dir, f) for f in os.listdir(temp_dir) if os.path.isfile(os.path.join(temp_dir, f))]
+                downloaded_files = [
+                    os.path.join(temp_dir, f)
+                    for f in os.listdir(temp_dir)
+                    if os.path.isfile(os.path.join(temp_dir, f)) and not f.endswith('.part')
+                ]
+                if downloaded_files:
+                    break
+
             if not downloaded_files:
-                logger.error("No audio stream downloaded")
+                logger.error(f"No audio stream downloaded{f': {last_error}' if last_error else ''}")
+                if progress_callback and last_error:
+                    progress_callback({
+                        "status": "error",
+                        "message": f"Audio stream failed: {last_error}",
+                    })
                 return None
 
             raw_file = downloaded_files[0]
@@ -668,10 +737,12 @@ class SpotiFLACDownloader:
             if progress_callback:
                 progress_callback({
                     "status": "transcoding",
+                    "phase": "postprocess",
+                    "indeterminate": True,
                     "track": track.title,
                     "artist": track.artist_str,
-                    "progress": 50,
-                    "message": f"Encoding audio to {quality.upper()} and fetching lyrics...",
+                    "progress": 99,
+                    "message": "Fetching cover artwork & synced LRCLIB lyrics...",
                 })
 
             # 2. Download high-resolution cover art
@@ -711,6 +782,24 @@ class SpotiFLACDownloader:
                     logger.debug(f"Error saving .lrc file: {e}")
 
             # 4. Transcode and tag with FFmpeg
+            if not check_ffmpeg():
+                err_msg = "FFmpeg is required to transcode audio to MP3/FLAC. Install FFmpeg from the top bar or Settings."
+                logger.error(err_msg)
+                if progress_callback:
+                    progress_callback({"status": "error", "message": err_msg})
+                return None
+
+            if progress_callback:
+                progress_callback({
+                    "status": "transcoding",
+                    "phase": "postprocess",
+                    "indeterminate": True,
+                    "track": track.title,
+                    "artist": track.artist_str,
+                    "progress": 99,
+                    "message": f"Transcoding audio to {ext.upper()} via FFmpeg...",
+                })
+
             transcoded_temp = os.path.join(temp_dir, f"transcoded.{ext}")
             if is_flac:
                 transcode_cmd = ["ffmpeg", "-y", "-i", raw_file, "-c:a", "flac", transcoded_temp]
@@ -720,8 +809,22 @@ class SpotiFLACDownloader:
             subprocess.run(transcode_cmd, capture_output=True, check=False)
 
             if not os.path.exists(transcoded_temp):
-                logger.error("FFmpeg transcoding failed")
+                err_msg = f"FFmpeg failed to encode {ext.upper()} audio."
+                logger.error(err_msg)
+                if progress_callback:
+                    progress_callback({"status": "error", "message": err_msg})
                 return None
+
+            if progress_callback:
+                progress_callback({
+                    "status": "transcoding",
+                    "phase": "postprocess",
+                    "indeterminate": True,
+                    "track": track.title,
+                    "artist": track.artist_str,
+                    "progress": 99,
+                    "message": "Embedding high-res cover art & synced lyrics...",
+                })
 
             # Apply full tags, cover art, and lyrics
             embedded_lyrics = synced_lyrics or plain_lyrics

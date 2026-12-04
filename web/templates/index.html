@@ -3,14 +3,10 @@
 <head>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-    <title>VAULT Studio — Personal Media & Lossless Music Downloader</title>
-    <!-- Tailwind CSS with Forms -->
+    <title>VAULT Studio — Media & Lossless Music Workstation</title>
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <!-- Inter & JetBrains Mono Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
-    <!-- Material Symbols -->
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
-    <!-- Glassmorphic Design System Styles -->
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,0" rel="stylesheet"/>
     <link href="/static/css/style.css" rel="stylesheet"/>
 
     <script id="tailwind-config">
@@ -18,22 +14,8 @@
             darkMode: "class",
             theme: {
                 extend: {
-                    colors: {
-                        primary: "#10b981",
-                        "primary-glow": "rgba(16, 185, 129, 0.4)",
-                        cyan: {
-                            DEFAULT: "#06b6d4",
-                            glow: "rgba(6, 182, 212, 0.4)"
-                        },
-                        violet: {
-                            DEFAULT: "#6366f1",
-                            glow: "rgba(99, 102, 241, 0.4)"
-                        },
-                        surface: "#0b101c",
-                        "surface-card": "rgba(22, 32, 54, 0.65)",
-                    },
                     fontFamily: {
-                        sans: ["Inter", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
+                        sans: ["DM Sans", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
                         mono: ["JetBrains Mono", "monospace"],
                     }
                 }
@@ -41,313 +23,426 @@
         }
     </script>
 </head>
-<body class="bg-[#070b12] text-slate-100 font-sans selection:bg-emerald-500 selection:text-slate-950">
+<body class="bg-[#09090b] text-zinc-100 font-sans selection:bg-emerald-500 selection:text-zinc-950">
 
-    <!-- Atmospheric Moving Lighting Orbs -->
-    <div class="ambient-background">
-        <div class="ambient-orb orb-1"></div>
-        <div class="ambient-orb orb-2"></div>
-        <div class="ambient-orb orb-3"></div>
-    </div>
-    <div class="ambient-noise"></div>
+    <div class="studio-backdrop" aria-hidden="true"></div>
 
-    <!-- App Shell Layout -->
-    <div class="app-shell flex">
+    <div class="app-shell">
 
-        <!-- Glass Sidebar -->
-        <aside id="sidebar" class="glass-sidebar">
-            <!-- Brand Logo -->
-            <div class="flex items-center justify-between pb-6 border-b border-white/10">
-                <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 via-cyan-500 to-indigo-500 p-[1.5px] shadow-lg shadow-emerald-500/20">
-                        <div class="w-full h-full bg-[#0b101d] rounded-[10px] flex items-center justify-center">
-                            <span class="material-symbols-outlined text-emerald-400 text-xl font-bold">bolt</span>
-                        </div>
+        <!-- Left Navigation Rail -->
+        <aside id="sidebar" class="studio-sidebar" aria-label="Primary Navigation">
+            <div class="flex items-center justify-between pb-4 border-b border-white/[0.08]">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center">
+                        <span class="material-symbols-outlined text-emerald-400 text-xl">bolt</span>
                     </div>
                     <div>
-                        <div class="text-lg font-black tracking-tight text-white flex items-center gap-1.5">
-                            VAULT <span class="text-[10px] uppercase font-bold tracking-widest px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">PRO</span>
+                        <div class="text-base font-bold tracking-tight text-white flex items-center gap-1.5">
+                            VAULT
+                            <span class="text-[10px] uppercase font-mono font-semibold tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">STUDIO</span>
                         </div>
-                        <p class="text-[11px] text-slate-400 font-medium">Personal Media Suite</p>
+                        <p class="text-[11px] text-zinc-400">Media Workstation</p>
                     </div>
                 </div>
-                <button onclick="toggleSidebar()" class="lg:hidden p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/10">
+                <button onclick="toggleSidebar()" aria-label="Close sidebar" class="lg:hidden p-1.5 text-zinc-400 hover:text-white rounded-lg hover:bg-white/10">
                     <span class="material-symbols-outlined text-lg">close</span>
                 </button>
             </div>
 
-            <!-- Navigation Links -->
-            <nav class="flex-1 space-y-1.5 py-6">
+            <nav class="flex-1 space-y-1 py-4 overflow-y-auto">
                 <button id="navDirectLink" onclick="switchMainTab('url')" class="nav-link active">
-                    <span class="material-symbols-outlined nav-icon text-xl">download</span>
+                    <span class="material-symbols-outlined nav-icon text-lg">download</span>
                     <span>Downloader</span>
                 </button>
                 <button id="navSearch" onclick="switchMainTab('search')" class="nav-link">
-                    <span class="material-symbols-outlined nav-icon text-xl">travel_explore</span>
+                    <span class="material-symbols-outlined nav-icon text-lg">travel_explore</span>
                     <span>Search Explorer</span>
                 </button>
                 <button id="navUniversal" onclick="switchMainTab('universal')" class="nav-link">
-                    <span class="material-symbols-outlined nav-icon text-xl">screen_search_desktop</span>
+                    <span class="material-symbols-outlined nav-icon text-lg">screen_search_desktop</span>
                     <span>Media Sniffer</span>
                 </button>
+                <button id="navWatchlist" onclick="switchMainTab('watchlist')" class="nav-link">
+                    <span class="material-symbols-outlined nav-icon text-lg">sync</span>
+                    <span>Watchlist Sync</span>
+                </button>
+                <button id="navTools" onclick="switchMainTab('tools')" class="nav-link">
+                    <span class="material-symbols-outlined nav-icon text-lg">tune</span>
+                    <span>Studio Tools</span>
+                </button>
                 <button id="navHistory" onclick="switchMainTab('history')" class="nav-link">
-                    <span class="material-symbols-outlined nav-icon text-xl">history</span>
+                    <span class="material-symbols-outlined nav-icon text-lg">history</span>
                     <span>Library & History</span>
                 </button>
             </nav>
 
-            <!-- Bottom Stats & System Widget -->
-            <div class="pt-4 border-t border-white/10 space-y-3">
-                <div class="glass-inner p-3.5 rounded-xl space-y-2">
-                    <div class="flex items-center justify-between text-xs">
-                        <span class="text-slate-400 font-medium">Downloads</span>
-                        <span id="statTotal" class="font-mono text-emerald-400 font-bold">0</span>
+            <!-- Compact Telemetry Card -->
+            <div class="pt-3 border-t border-white/[0.08] space-y-2.5">
+                <div class="studio-inner p-3 space-y-1.5 text-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="text-zinc-400">Downloads</span>
+                        <span id="statTotal" class="font-mono text-emerald-400 font-semibold">0</span>
                     </div>
-                    <div class="flex items-center justify-between text-xs">
-                        <span class="text-slate-400 font-medium">Storage Saved</span>
-                        <span id="statSize" class="font-mono text-cyan-400 font-bold">0 B</span>
+                    <div class="flex items-center justify-between">
+                        <span class="text-zinc-400">Saved</span>
+                        <span id="statSize" class="font-mono text-zinc-200 font-semibold">0 B</span>
                     </div>
-                    <div class="flex items-center justify-between text-xs pt-1 border-t border-white/5">
-                        <span class="text-slate-400 font-medium">Free Disk Space</span>
-                        <span id="statFreeSpace" class="font-mono text-slate-300 font-medium">--</span>
+                    <div class="flex items-center justify-between pt-1.5 border-t border-white/[0.06]">
+                        <span class="text-zinc-400">Free Space</span>
+                        <span id="statFreeSpace" class="font-mono text-zinc-300">--</span>
                     </div>
                 </div>
 
-                <button onclick="openDownloadsFolder()" class="w-full btn-glass-secondary text-xs py-2.5">
-                    <span class="material-symbols-outlined text-base text-cyan-400">folder_open</span>
-                    Open Downloads Folder
+                <button onclick="openDownloadsFolder()" class="w-full btn-secondary text-xs py-2">
+                    <span class="material-symbols-outlined text-base text-emerald-400">folder_open</span>
+                    <span>Open Folder</span>
                 </button>
             </div>
         </aside>
 
-        <!-- Main Content Area -->
-        <div class="flex-1 min-w-0 lg:ml-[270px] flex flex-col">
+        <!-- Main Workspace -->
+        <div class="flex-1 min-w-0 lg:ml-[260px] flex flex-col">
 
-            <!-- Glass Header -->
-            <header class="glass-header">
+            <!-- Sticky Header -->
+            <header class="studio-header">
                 <div class="flex items-center gap-3">
-                    <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-xl text-slate-400 hover:text-white bg-white/5 border border-white/10">
-                        <span class="material-symbols-outlined text-xl">menu</span>
+                    <button onclick="toggleSidebar()" aria-label="Open navigation" class="lg:hidden p-2 rounded-lg text-zinc-400 hover:text-white bg-white/5 border border-white/10">
+                        <span class="material-symbols-outlined text-lg">menu</span>
                     </button>
-                    <!-- System Health Badge -->
-                    <div class="flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/[0.08] backdrop-blur-md">
-                        <span class="pulse-indicator"></span>
-                        <span id="headerEngineStatus" class="text-xs font-semibold text-slate-300 tracking-wide">
-                            Engine Ready
-                        </span>
+                    <div class="flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.08]">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400" aria-hidden="true"></span>
+                        <span id="headerEngineStatus" class="text-xs font-medium text-zinc-300 font-mono">Engine Ready</span>
                     </div>
+                    <button id="headerActiveJobsPill" onclick="openSettingsModal()" class="hidden studio-pill active font-mono" title="Active background tasks">
+                        <span class="material-symbols-outlined text-xs animate-spin">sync</span>
+                        <span id="headerActiveJobsCount">0 active</span>
+                    </button>
                 </div>
 
-                <!-- Header Actions -->
-                <div class="flex items-center gap-3">
-                    <button onclick="openDownloadsFolder()" class="hidden sm:inline-flex btn-glass-secondary text-xs py-2 px-3.5">
+                <div class="flex items-center gap-2">
+                    <button onclick="openMusicPlayer()" class="btn-secondary text-xs py-1.5 px-3" title="Open Liner-style Music Player">
+                        <span class="material-symbols-outlined text-sm text-emerald-400">headphones</span>
+                        <span class="hidden sm:inline">Music Player</span>
+                    </button>
+                    <button onclick="openDownloadsFolder()" class="hidden sm:inline-flex btn-secondary text-xs py-1.5 px-3">
                         <span class="material-symbols-outlined text-sm text-emerald-400">folder</span>
                         <span>Folder</span>
                     </button>
-                    <button onclick="openSettingsModal()" class="btn-glass-secondary text-xs py-2 px-3">
+                    <button onclick="openSettingsModal()" class="btn-secondary text-xs py-1.5 px-3">
                         <span class="material-symbols-outlined text-base">settings</span>
-                        <span class="hidden sm:inline">Settings</span>
+                        <span class="hidden sm:inline">Preferences & System</span>
                     </button>
                 </div>
             </header>
 
             <!-- Main Canvas -->
-            <main class="main-canvas p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6 flex-1">
+            <main class="main-canvas p-5 lg:p-8 max-w-6xl w-full mx-auto space-y-5 flex-1">
 
-                <!-- Global Network Offline / Interruption Banner -->
-                <div id="networkOfflineBanner" class="hidden network-status-banner">
-                    <div class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></div>
-                    <span class="material-symbols-outlined text-amber-400 text-lg">wifi_off</span>
-                    <span id="networkOfflineText" class="flex-1">Internet connection lost! Download auto-paused. Waiting to reconnect...</span>
+                <!-- Missing FFmpeg Action Banner -->
+                <div id="ffmpegMissingBanner" class="hidden status-banner-warning panel-enter">
+                    <div class="flex items-center gap-2.5">
+                        <span class="material-symbols-outlined text-amber-400 text-lg">warning</span>
+                        <span>FFmpeg was not detected. Merging HD video, FLAC audio, and trimming require FFmpeg.</span>
+                    </div>
+                    <button onclick="installFfmpegFromWeb()" class="btn-primary py-1.5 px-3 text-xs shrink-0">
+                        <span class="material-symbols-outlined text-sm">download</span>
+                        <span>Install FFmpeg</span>
+                    </button>
                 </div>
 
-                <!-- Main Glass Tab Switcher -->
-                <div class="flex items-center justify-between flex-wrap gap-4 pb-2 border-b border-white/[0.08]">
-                    <div class="glass-segmented">
-                        <button id="tabUrlMode" onclick="switchMainTab('url')" class="segmented-btn active">
-                            <span class="material-symbols-outlined text-base">link</span>
-                            Direct Link
-                        </button>
-                        <button id="tabSearchMode" onclick="switchMainTab('search')" class="segmented-btn">
-                            <span class="material-symbols-outlined text-base">travel_explore</span>
-                            Search Explorer
-                        </button>
-                        <button id="tabUniversalMode" onclick="switchMainTab('universal')" class="segmented-btn">
-                            <span class="material-symbols-outlined text-base">screen_search_desktop</span>
-                            Media Sniffer
-                        </button>
-                        <button id="tabHistoryMode" onclick="switchMainTab('history')" class="segmented-btn">
-                            <span class="material-symbols-outlined text-base">history</span>
-                            History
-                        </button>
+                <!-- Network Offline Banner -->
+                <div id="networkOfflineBanner" class="hidden status-banner-warning panel-enter">
+                    <div class="flex items-center gap-2.5">
+                        <span class="material-symbols-outlined text-amber-400 text-lg">wifi_off</span>
+                        <span id="networkOfflineText">Internet connection lost. Download paused — waiting to reconnect...</span>
                     </div>
+                </div>
 
-                    <div id="tabIndicatorInfo" class="text-xs text-slate-400 font-mono hidden md:block">
-                        1000+ Platforms • Lossless FLAC • Web Sniffer
+                <!-- Segmented Workspace Switcher -->
+                <div class="flex items-center justify-between flex-wrap gap-3 pb-2 border-b border-white/[0.08]">
+                    <div class="studio-segmented" role="tablist">
+                        <button id="tabUrlMode" onclick="switchMainTab('url')" class="segmented-btn active" role="tab">
+                            <span class="material-symbols-outlined text-base">link</span>
+                            <span>Downloader</span>
+                        </button>
+                        <button id="tabSearchMode" onclick="switchMainTab('search')" class="segmented-btn" role="tab">
+                            <span class="material-symbols-outlined text-base">travel_explore</span>
+                            <span>Search</span>
+                        </button>
+                        <button id="tabUniversalMode" onclick="switchMainTab('universal')" class="segmented-btn" role="tab">
+                            <span class="material-symbols-outlined text-base">screen_search_desktop</span>
+                            <span>Sniffer</span>
+                        </button>
+                        <button id="tabWatchlistMode" onclick="switchMainTab('watchlist')" class="segmented-btn" role="tab">
+                            <span class="material-symbols-outlined text-base">sync</span>
+                            <span>Watchlist</span>
+                        </button>
+                        <button id="tabToolsMode" onclick="switchMainTab('tools')" class="segmented-btn" role="tab">
+                            <span class="material-symbols-outlined text-base">tune</span>
+                            <span>Studio Tools</span>
+                        </button>
+                        <button id="tabHistoryMode" onclick="switchMainTab('history')" class="segmented-btn" role="tab">
+                            <span class="material-symbols-outlined text-base">history</span>
+                            <span>Library</span>
+                        </button>
                     </div>
+                    <span class="text-xs text-zinc-500 font-mono hidden xl:block">1000+ Sites • SpotiFLAC • Playwright • FFmpeg</span>
                 </div>
 
                 <!-- ========================================================
-                     1. DIRECT URL DOWNLOADER TAB
+                     1. DOWNLOADER TAB (Single URL + Batch Multi-URL)
                      ======================================================== -->
-                <div id="urlModeContainer" class="space-y-6">
+                <div id="urlModeContainer" class="space-y-5 panel-enter">
 
-                    <!-- Hero Paste Card -->
-                    <div class="glass-panel p-6 sm:p-8 space-y-5">
-                        <button id="btnClipboard" onclick="pasteFromClipboard()" class="w-full group bg-gradient-to-r from-emerald-500/10 via-cyan-500/10 to-indigo-500/10 hover:from-emerald-500/20 hover:via-cyan-500/20 hover:to-indigo-500/20 border border-emerald-500/30 hover:border-emerald-500/60 rounded-2xl p-6 text-center transition-all duration-300 shadow-xl cursor-pointer">
-                            <div class="flex flex-col items-center justify-center gap-2">
-                                <div class="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center group-hover:scale-110 group-hover:bg-emerald-500/30 transition-all duration-300 shadow-lg shadow-emerald-500/20">
-                                    <span class="material-symbols-outlined text-3xl text-emerald-400">content_paste</span>
+                    <div class="studio-panel p-5 sm:p-6 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h1 class="text-lg font-bold text-white">Media & Lossless Music Downloader</h1>
+                                <p class="text-xs text-zinc-400">Paste any YouTube, Spotify, Instagram, TikTok, or playlist URL — or switch to Batch mode.</p>
+                            </div>
+                            <div class="studio-segmented">
+                                <button id="dlSubSingle" onclick="setDownloadInputMode('single')" class="segmented-btn active text-xs py-1.5 px-3">Single URL</button>
+                                <button id="dlSubBatch" onclick="setDownloadInputMode('batch')" class="segmented-btn text-xs py-1.5 px-3">Batch URLs</button>
+                            </div>
+                        </div>
+
+                        <!-- Single URL Input -->
+                        <div id="singleUrlBox" class="space-y-3">
+                            <div class="flex flex-col sm:flex-row gap-2.5">
+                                <div class="relative flex-1">
+                                    <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 text-lg pointer-events-none">link</span>
+                                    <input id="urlInput" onkeydown="if(event.key==='Enter') fetchInfo()" class="studio-input w-full pl-11 pr-24" placeholder="Paste video, audio, Spotify, or playlist URL..." type="text"/>
+                                    <button id="btnClipboard" onclick="pasteFromClipboard()" class="absolute right-2 top-1/2 -translate-y-1/2 btn-secondary py-1.5 px-2.5 text-xs" title="Paste from clipboard">
+                                        <span class="material-symbols-outlined text-sm text-emerald-400">content_paste</span>
+                                        <span>Paste</span>
+                                    </button>
                                 </div>
-                                <h3 class="text-lg font-bold text-white group-hover:text-emerald-300 transition-colors">
-                                    Click to Paste Video or Music URL from Clipboard
-                                </h3>
-                                <p class="text-xs text-slate-400 font-mono">
-                                    Supports YouTube, Spotify (Lossless FLAC / 320k), Instagram, TikTok, Twitter/X, Reddit & more
-                                </p>
+                                <button id="btnFetch" onclick="fetchInfo()" class="btn-primary px-6">
+                                    <span>Analyze</span>
+                                    <span class="material-symbols-outlined text-base">arrow_forward</span>
+                                </button>
                             </div>
-                        </button>
-
-                        <!-- URL Input Row -->
-                        <div class="flex flex-col sm:flex-row gap-3">
-                            <div class="relative flex-1">
-                                <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">link</span>
-                                <input id="urlInput" onkeydown="if(event.key==='Enter') fetchInfo()" class="glass-input w-full pl-12 pr-4 placeholder:text-slate-500 font-medium" placeholder="Paste media URL or search query here..." type="text"/>
-                            </div>
-                            <button id="btnFetch" onclick="fetchInfo()" class="btn-glass-primary px-8">
-                                <span>Analyze</span>
-                                <span class="material-symbols-outlined text-lg">arrow_forward</span>
-                            </button>
                         </div>
 
-                        <!-- Error Message Alert -->
-                        <div id="errorMsg" class="hidden p-4 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-sm flex items-center justify-between">
-                            <div class="flex items-center gap-2.5">
-                                <span class="material-symbols-outlined text-rose-400">error</span>
-                                <span id="errorMsgText"></span>
+                        <!-- Batch URLs Input -->
+                        <div id="batchUrlBox" class="hidden space-y-3">
+                            <textarea id="batchUrlsInput" rows="4" class="studio-input w-full font-mono text-xs" placeholder="Paste multiple URLs (one per line)..."></textarea>
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div class="flex flex-wrap items-center gap-2.5">
+                                    <select id="batchModeSelect" class="studio-select text-xs py-2">
+                                        <option value="video">Video (MP4)</option>
+                                        <option value="audio">Audio Only</option>
+                                    </select>
+                                    <select id="batchQualitySelect" class="studio-select text-xs py-2">
+                                        <option value="2160p">4K (2160p)</option>
+                                        <option value="1440p">2K (1440p)</option>
+                                        <option value="1080p" selected>1080p</option>
+                                        <option value="720p">720p</option>
+                                        <option value="480p">480p</option>
+                                    </select>
+                                    <select id="batchAudioSelect" class="studio-select text-xs py-2">
+                                        <option value="mp3">MP3 320k</option>
+                                        <option value="flac">FLAC Lossless</option>
+                                        <option value="m4a">M4A</option>
+                                        <option value="opus">OPUS</option>
+                                    </select>
+                                </div>
+                                <button onclick="startBatchDownload()" class="btn-primary text-xs py-2.5 px-5">
+                                    <span class="material-symbols-outlined text-base">playlist_add_check</span>
+                                    <span>Start Batch Queue</span>
+                                </button>
                             </div>
-                            <button onclick="hideError()" class="text-xs font-bold text-rose-400 hover:text-white uppercase tracking-wider">Dismiss</button>
+                        </div>
+
+                        <!-- Clean Error Alert -->
+                        <div id="errorMsg" class="hidden p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-xs space-y-2">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="flex items-start gap-2.5 min-w-0">
+                                    <span class="material-symbols-outlined text-rose-400 text-lg shrink-0 mt-0.5">error</span>
+                                    <div class="space-y-1 min-w-0">
+                                        <div id="errorMsgText" class="font-medium text-rose-100 leading-relaxed"></div>
+                                        <details id="errorDetailWrap" class="hidden text-[11px] text-rose-300/75 font-mono">
+                                            <summary class="cursor-pointer hover:text-rose-200 select-none">Technical details</summary>
+                                            <pre id="errorDetailText" class="mt-1.5 whitespace-pre-wrap break-all bg-black/30 p-2 rounded-lg border border-rose-500/20"></pre>
+                                        </details>
+                                    </div>
+                                </div>
+                                <button onclick="hideError()" class="text-xs font-semibold text-rose-300 hover:text-white shrink-0 px-2 py-1 rounded hover:bg-rose-500/20">Dismiss</button>
+                            </div>
                         </div>
                     </div>
 
-                    <!-- Fetching Loading State -->
-                    <div id="loadingSection" class="hidden glass-panel p-12 flex flex-col items-center justify-center gap-4 text-center">
-                        <div class="w-12 h-12 rounded-full border-3 border-emerald-500/20 border-t-emerald-400 animate-spin"></div>
-                        <div>
-                            <h4 class="text-base font-bold text-white">Extracting Media Information...</h4>
-                            <p class="text-xs text-slate-400 font-mono mt-1">Resolving streams, audio tracks, and format hierarchies</p>
+                    <!-- Skeleton Loading Card -->
+                    <div id="loadingSection" class="hidden studio-panel p-6 space-y-5">
+                        <div class="flex items-center gap-3">
+                            <div class="w-4 h-4 rounded-full border-2 border-emerald-500/30 border-t-emerald-400 animate-spin"></div>
+                            <span class="text-xs font-mono text-zinc-400">Extracting metadata, formats, and subtitle tracks...</span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+                            <div class="md:col-span-5 aspect-video skeleton-block"></div>
+                            <div class="md:col-span-7 space-y-3">
+                                <div class="h-5 w-3/4 skeleton-block"></div>
+                                <div class="h-4 w-1/3 skeleton-block"></div>
+                                <div class="h-10 w-full skeleton-block mt-4"></div>
+                                <div class="h-10 w-full skeleton-block"></div>
+                            </div>
                         </div>
                     </div>
 
-                    <!-- Media Analysis & Download Card -->
-                    <section id="mainCard" class="hidden glass-panel-elevated overflow-hidden">
-                        <!-- Mode Tabs: Video vs Audio -->
-                        <div class="flex border-b border-white/10 bg-black/20 p-2 gap-2">
-                            <button id="modeVideo" onclick="setMode('video')" class="flex-1 py-3 px-4 rounded-xl font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 transition-all bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shadow-md">
+                    <!-- Media Analysis Card -->
+                    <section id="mainCard" class="hidden studio-panel-elevated overflow-hidden panel-enter">
+                        <!-- 4-Way Mode Tabs -->
+                        <div class="grid grid-cols-2 sm:grid-cols-4 border-b border-white/[0.08] bg-black/25 p-1.5 gap-1.5">
+                            <button id="modeVideo" onclick="setMode('video')" class="segmented-btn active justify-center py-2.5">
                                 <span class="material-symbols-outlined text-base">movie</span>
-                                Video Download
+                                <span>Video</span>
                             </button>
-                            <button id="modeAudio" onclick="setMode('audio')" class="flex-1 py-3 px-4 rounded-xl font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 transition-all text-slate-400 hover:text-white hover:bg-white/5 border border-transparent">
+                            <button id="modeAudio" onclick="setMode('audio')" class="segmented-btn justify-center py-2.5">
                                 <span class="material-symbols-outlined text-base">music_note</span>
-                                Audio Extraction
+                                <span>Audio</span>
+                            </button>
+                            <button id="modeThumbnail" onclick="setMode('thumbnail')" class="segmented-btn justify-center py-2.5">
+                                <span class="material-symbols-outlined text-base">image</span>
+                                <span>Thumbnail</span>
+                            </button>
+                            <button id="modeSubtitles" onclick="setMode('subtitles')" class="segmented-btn justify-center py-2.5">
+                                <span class="material-symbols-outlined text-base">subtitles</span>
+                                <span>Subtitles</span>
                             </button>
                         </div>
 
-                        <div class="p-6 sm:p-8 space-y-6">
-                            <!-- Title & Platform Header -->
-                            <div class="space-y-2">
+                        <div class="p-5 sm:p-6 space-y-5">
+                            <div class="space-y-1.5">
                                 <div class="flex items-center gap-2 flex-wrap">
-                                    <span id="platformBadge" class="glass-pill font-mono">Platform</span>
-                                    <span id="durationBadge" class="glass-pill font-mono">--:--</span>
-                                    <span id="qualityBadge" class="glass-pill active font-mono">1080p</span>
+                                    <span id="platformBadge" class="studio-pill font-mono">Platform</span>
+                                    <span id="durationBadge" class="studio-pill font-mono">--:--</span>
+                                    <span id="qualityBadge" class="studio-pill active font-mono">1080p</span>
                                 </div>
-                                <h2 id="titleText" class="text-xl sm:text-2xl font-bold text-white leading-tight"></h2>
-                                <p id="uploaderText" class="text-xs text-slate-400 font-medium"></p>
+                                <h2 id="titleText" class="text-lg sm:text-xl font-bold text-white leading-snug"></h2>
+                                <p id="uploaderText" class="text-xs text-zinc-400"></p>
                             </div>
 
                             <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-                                <!-- Thumbnail Preview -->
-                                <div class="md:col-span-5 relative group overflow-hidden rounded-2xl border border-white/10 bg-black/40 shadow-2xl aspect-video flex items-center justify-center">
-                                    <img id="videoThumb" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" src="" alt="Thumbnail"/>
-                                    <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-60"></div>
+                                <div class="md:col-span-5 overflow-hidden rounded-xl border border-white/[0.08] bg-black aspect-video flex items-center justify-center">
+                                    <img id="videoThumb" class="w-full h-full object-cover" src="" alt="Media thumbnail"/>
                                 </div>
 
-                                <!-- Format Selectors & Controls -->
-                                <div class="md:col-span-7 space-y-5">
+                                <div class="md:col-span-7 space-y-4">
                                     <!-- Video Section -->
-                                    <div id="videoSection" class="space-y-4">
-                                        <div class="space-y-1.5">
-                                            <label class="text-xs font-bold text-slate-300 uppercase tracking-wider">Select Video Resolution</label>
+                                    <div id="videoSection" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div class="space-y-1">
+                                            <label class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">Resolution</label>
                                             <div class="relative">
-                                                <select id="videoFormatSelect" class="glass-select w-full pr-10"></select>
-                                                <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">expand_more</span>
+                                                <select id="videoFormatSelect" class="studio-select w-full"></select>
+                                                <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-400 text-lg">expand_more</span>
                                             </div>
                                         </div>
-
-                                        <div class="space-y-1.5">
-                                            <label class="text-xs font-bold text-slate-300 uppercase tracking-wider">Select Audio Track</label>
+                                        <div class="space-y-1">
+                                            <label class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">Audio Track</label>
                                             <div class="relative">
-                                                <select id="audioTrackSelect" class="glass-select w-full pr-10"></select>
-                                                <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">expand_more</span>
+                                                <select id="audioTrackSelect" class="studio-select w-full"></select>
+                                                <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-400 text-lg">expand_more</span>
                                             </div>
                                         </div>
                                     </div>
 
                                     <!-- Audio Section -->
-                                    <div id="audioSection" class="space-y-4 hidden">
-                                        <div class="space-y-1.5">
-                                            <label class="text-xs font-bold text-slate-300 uppercase tracking-wider">Audio Output Format</label>
+                                    <div id="audioSection" class="space-y-3 hidden">
+                                        <div class="space-y-1">
+                                            <label class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">Audio Output Format</label>
                                             <div class="relative">
-                                                <select id="audioExtractFormat" class="glass-select w-full pr-10">
+                                                <select id="audioExtractFormat" class="studio-select w-full">
                                                     <option value="flac">FLAC (Lossless Studio Quality)</option>
                                                     <option value="mp3" selected>MP3 (320 kbps Extreme)</option>
                                                     <option value="m4a">M4A (AAC High Fidelity)</option>
                                                     <option value="opus">OPUS (Modern Efficiency)</option>
                                                     <option value="wav">WAV (Uncompressed PCM)</option>
                                                 </select>
-                                                <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">expand_more</span>
+                                                <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-400 text-lg">expand_more</span>
                                             </div>
                                         </div>
-
-                                        <div class="space-y-1.5" id="audioExtractTrackWrapper" style="display:none;">
-                                            <label class="text-xs font-bold text-slate-300 uppercase tracking-wider">Source Audio Track</label>
-                                            <div class="relative">
-                                                <select id="audioExtractTrackSelect" class="glass-select w-full pr-10"></select>
-                                                <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">expand_more</span>
-                                            </div>
+                                        <div class="space-y-1" id="audioExtractTrackWrapper" style="display:none;">
+                                            <label class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">Source Audio Track</label>
+                                            <select id="audioExtractTrackSelect" class="studio-select w-full"></select>
                                         </div>
                                     </div>
 
-                                    <!-- Subtitles Toggle -->
-                                    <div id="subtitleRow" class="hidden flex items-center justify-between p-3.5 rounded-xl bg-white/[0.03] border border-white/10">
-                                        <label class="flex items-center gap-2.5 cursor-pointer text-sm font-medium text-slate-200">
-                                            <input type="checkbox" id="subtitleCheck" class="rounded bg-slate-900 border-white/20 text-emerald-500 focus:ring-emerald-500 w-4 h-4">
-                                            <span>Download Subtitles</span>
+                                    <!-- Thumbnail Info Note -->
+                                    <div id="thumbnailSection" class="hidden studio-inner p-3 text-xs text-zinc-300 flex items-center gap-2">
+                                        <span class="material-symbols-outlined text-emerald-400 text-base">image</span>
+                                        <span>Extracts the highest-resolution cover artwork into your Thumbnails directory.</span>
+                                    </div>
+
+                                    <!-- Subtitles Selector -->
+                                    <div id="subtitleRow" class="hidden flex items-center justify-between p-3 rounded-xl bg-white/[0.03] border border-white/[0.08]">
+                                        <label class="flex items-center gap-2 cursor-pointer text-xs font-medium text-zinc-200">
+                                            <input type="checkbox" id="subtitleCheck" class="rounded bg-zinc-900 border-white/20 text-emerald-500 focus:ring-emerald-500 w-4 h-4">
+                                            <span>Include Subtitles (auto-cleaned via Subtitle AI)</span>
                                         </label>
-                                        <select id="subtitleLang" class="hidden glass-select py-1.5 px-3 text-xs w-36"></select>
+                                        <select id="subtitleLang" class="hidden studio-select py-1 px-2.5 text-xs w-36"></select>
                                     </div>
 
-                                    <!-- Action Buttons -->
-                                    <div class="flex flex-col sm:flex-row gap-3 pt-2">
-                                        <button id="btnDownload" onclick="startDownload()" class="flex-1 btn-glass-primary py-4 text-base">
-                                            <span class="material-symbols-outlined text-xl">download</span>
+                                    <!-- Playlist Range Box (shown automatically for playlists) -->
+                                    <div id="playlistRangeRow" class="hidden studio-inner p-3.5 space-y-2.5">
+                                        <div class="flex items-center justify-between">
+                                            <span class="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
+                                                <span class="material-symbols-outlined text-sm">playlist_play</span>
+                                                <span id="playlistDetectedLabel">Playlist Detected</span>
+                                            </span>
+                                            <label class="flex items-center gap-1.5 text-xs text-zinc-300 cursor-pointer">
+                                                <input type="checkbox" id="playlistSkipExisting" checked class="rounded bg-zinc-900 border-white/20 text-emerald-500 w-3.5 h-3.5"/>
+                                                <span>Skip duplicates</span>
+                                            </label>
+                                        </div>
+                                        <div class="grid grid-cols-2 gap-2.5">
+                                            <input id="playlistStartInput" type="number" min="1" class="studio-input py-1.5 px-3 text-xs font-mono" placeholder="Start # (optional)"/>
+                                            <input id="playlistEndInput" type="number" min="1" class="studio-input py-1.5 px-3 text-xs font-mono" placeholder="End # (optional)"/>
+                                        </div>
+                                    </div>
+
+                                    <!-- Clip Trim & Power Options -->
+                                    <div id="clipTrimRow" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                        <div class="space-y-1">
+                                            <label class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">Clip Start (optional)</label>
+                                            <input id="clipStartInput" type="text" class="studio-input w-full py-2 px-3 text-xs font-mono" placeholder="e.g. 01:15"/>
+                                        </div>
+                                        <div class="space-y-1">
+                                            <label class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">Clip End (optional)</label>
+                                            <input id="clipEndInput" type="text" class="studio-input w-full py-2 px-3 text-xs font-mono" placeholder="e.g. 02:40"/>
+                                        </div>
+                                    </div>
+
+                                    <!-- Actions -->
+                                    <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+                                        <button id="btnDownload" onclick="startDownload()" class="flex-1 btn-primary py-3">
+                                            <span class="material-symbols-outlined text-lg">download</span>
                                             <span>Start Download</span>
                                         </button>
-                                        <button id="btnMoreOpts" onclick="toggleMoreOptions()" class="btn-glass-secondary py-4 px-6">
-                                            <span class="material-symbols-outlined text-lg">tune</span>
+                                        <button id="btnMoreOpts" onclick="toggleMoreOptions()" class="btn-secondary py-3 px-4">
+                                            <span class="material-symbols-outlined text-base">tune</span>
                                             <span>Options</span>
                                         </button>
                                     </div>
 
                                     <!-- Advanced Options Accordion -->
-                                    <div id="moreOptions" class="hidden glass-inner p-4 space-y-3.5 animate-fadeIn">
+                                    <div id="moreOptions" class="hidden studio-inner p-3.5 space-y-3">
                                         <div class="space-y-1">
-                                            <label class="text-xs text-slate-400 font-medium">Output Filename Template</label>
-                                            <input type="text" id="outputTemplate" class="glass-input w-full py-2 px-3 text-xs font-mono" value="%(title)s.%(ext)s"/>
+                                            <label class="text-[11px] text-zinc-400 font-medium">Output Filename Template</label>
+                                            <input type="text" id="outputTemplate" class="studio-input w-full py-2 px-3 text-xs font-mono" value="%(title)s.%(ext)s"/>
+                                        </div>
+                                        <div class="flex flex-wrap gap-4 pt-1">
+                                            <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                                                <input type="checkbox" id="optSponsorBlock" class="rounded bg-zinc-900 border-white/20 text-emerald-500 w-3.5 h-3.5"/>
+                                                <span>SponsorBlock (skip sponsors)</span>
+                                            </label>
+                                            <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                                                <input type="checkbox" id="optSplitChapters" class="rounded bg-zinc-900 border-white/20 text-emerald-500 w-3.5 h-3.5"/>
+                                                <span>Split by Chapters</span>
+                                            </label>
                                         </div>
                                         <div class="space-y-1">
-                                            <label class="text-xs text-slate-400 font-medium">Custom yt-dlp Flags</label>
-                                            <input type="text" id="customArgs" class="glass-input w-full py-2 px-3 text-xs font-mono" placeholder="--sponsorblock-remove all"/>
+                                            <label class="text-[11px] text-zinc-400 font-medium">Custom Notes / Flags</label>
+                                            <input type="text" id="customArgs" class="studio-input w-full py-2 px-3 text-xs font-mono" placeholder="Optional"/>
                                         </div>
                                     </div>
                                 </div>
@@ -355,495 +450,589 @@
                         </div>
                     </section>
 
-                    <!-- Real-Time Download Progress HUD -->
-                    <section id="progressSection" class="hidden glass-panel-elevated p-6 sm:p-8 space-y-4">
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-2.5">
-                                <div class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></div>
-                                <span id="progressStatus" class="font-bold text-white text-sm">Downloading media stream...</span>
+                    <!-- Honest Real-Time Download Progress -->
+                    <section id="progressSection" class="hidden studio-panel-elevated p-5 sm:p-6 space-y-4 panel-enter">
+                        <div class="flex items-center justify-between gap-3 flex-wrap">
+                            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                                <div class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></div>
+                                <span id="progressStatus" class="font-semibold text-white text-sm truncate">Resolving stream & formats...</span>
+                                <span id="progStreamBadge" class="hidden studio-pill font-mono text-[10px]"></span>
                             </div>
-                            <div class="flex items-center gap-3">
-                                <span id="progPercent" class="font-mono text-emerald-400 font-bold text-base">0%</span>
-                                <button onclick="cancelDownload()" class="btn-glass-danger py-1 px-3 text-xs flex items-center gap-1">
+                            <div class="flex items-center gap-3 shrink-0">
+                                <span id="progPercent" class="font-mono text-emerald-400 font-bold text-sm">0%</span>
+                                <button onclick="cancelDownload()" class="btn-danger">
                                     <span class="material-symbols-outlined text-sm">close</span>
                                     <span>Cancel</span>
                                 </button>
                             </div>
                         </div>
 
-                        <!-- Shimmer Progress Bar -->
-                        <div class="progress-bar-container">
-                            <div id="progressBarFill" class="progress-bar-fill"></div>
+                        <!-- Step Phase Indicators -->
+                        <div class="flex items-center flex-wrap gap-2">
+                            <span id="phaseResolve" class="phase-chip active">
+                                <span class="material-symbols-outlined text-xs">manage_search</span>
+                                <span>1. Resolve</span>
+                            </span>
+                            <span id="phaseDownload" class="phase-chip">
+                                <span class="material-symbols-outlined text-xs">downloading</span>
+                                <span>2. Transfer</span>
+                            </span>
+                            <span id="phasePost" class="phase-chip">
+                                <span class="material-symbols-outlined text-xs">tune</span>
+                                <span>3. Process</span>
+                            </span>
                         </div>
 
-                        <!-- Transfer Telemetry Metrics -->
-                        <div class="flex flex-wrap items-center justify-between text-xs font-mono text-slate-400 pt-1">
-                            <div class="flex items-center gap-1.5">
-                                <span class="material-symbols-outlined text-sm text-cyan-400">speed</span>
-                                <span id="progSpeed" class="text-slate-200">0 KB/s</span>
-                            </div>
-                            <div class="flex items-center gap-1.5">
-                                <span class="material-symbols-outlined text-sm text-emerald-400">data_saver_on</span>
-                                <span id="progSize" class="text-slate-200">0 MB / 0 MB</span>
-                            </div>
-                            <div class="flex items-center gap-1.5">
-                                <span class="material-symbols-outlined text-sm text-indigo-400">timer</span>
-                                <span id="progEta" class="text-slate-200">ETA: --:--</span>
-                            </div>
+                        <div class="progress-bar-container">
+                            <div id="progressBarFill" class="progress-bar-fill indeterminate"></div>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono text-zinc-400">
+                            <span id="progSpeed" class="text-zinc-200 font-semibold">Measuring...</span>
+                            <span id="progSize">0 B / Estimating...</span>
+                            <span id="progEta">ETA: --:--</span>
+                            <span id="progElapsed" class="sm:text-right text-zinc-500">Elapsed: 00:00</span>
                         </div>
                     </section>
 
-                    <!-- Download Complete Section -->
-                    <section id="completeSection" class="hidden glass-panel-elevated p-8 text-center space-y-5 animate-fadeIn">
-                        <div class="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto shadow-xl shadow-emerald-500/20">
-                            <span class="material-symbols-outlined text-4xl">check_circle</span>
+                    <!-- Complete Card -->
+                    <section id="completeSection" class="hidden studio-panel-elevated p-6 text-center space-y-4 panel-enter">
+                        <div class="w-12 h-12 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 flex items-center justify-center mx-auto">
+                            <span class="material-symbols-outlined text-2xl">check_circle</span>
                         </div>
                         <div class="space-y-1">
-                            <h3 id="completeTitle" class="text-2xl font-bold text-white">Download Complete!</h3>
-                            <p id="completeDetail" class="text-xs text-slate-400 font-mono"></p>
+                            <h3 id="completeTitle" class="text-lg font-bold text-white">Download Complete</h3>
+                            <p id="completeDetail" class="text-xs text-zinc-400 font-mono break-all"></p>
                         </div>
-                        <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
-                            <button onclick="openDownloadsFolder()" class="btn-glass-primary">
+                        <div class="flex flex-wrap items-center justify-center gap-2.5">
+                            <button id="btnCompletePreview" onclick="previewCompletedFile()" class="hidden btn-secondary text-xs">
+                                <span class="material-symbols-outlined text-base text-emerald-400">play_circle</span>
+                                <span>Preview</span>
+                            </button>
+                            <button onclick="openDownloadsFolder()" class="btn-primary text-xs">
                                 <span class="material-symbols-outlined text-base">folder_open</span>
-                                Show in Folder
+                                <span>Show in Folder</span>
                             </button>
-                            <button onclick="resetUI()" class="btn-glass-secondary">
-                                Download Another Media
-                            </button>
+                            <button onclick="resetUI()" class="btn-secondary text-xs">Download Another</button>
                         </div>
                     </section>
-
                 </div>
 
                 <!-- ========================================================
-                     2. SEARCH & SPOTIFY EXPLORER TAB
+                     2. SEARCH EXPLORER TAB
                      ======================================================== -->
-                <div id="searchModeContainer" class="space-y-6 hidden">
-                    <!-- Search Header & Bar -->
-                    <div class="glass-panel p-6 sm:p-8 space-y-5">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div id="searchModeContainer" class="space-y-5 hidden panel-enter">
+                    <div class="studio-panel p-5 sm:p-6 space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div>
-                                <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                                    <span class="material-symbols-outlined text-emerald-400">travel_explore</span>
-                                    Media & Lossless Music Search
-                                </h2>
-                                <p class="text-xs text-slate-400 mt-1">
-                                    Search Spotify, YouTube Music, and LRCLIB synchronized lyrics without tokens or API keys.
-                                </p>
+                                <h2 class="text-lg font-bold text-white">Media & Lossless Music Search</h2>
+                                <p class="text-xs text-zinc-400">Search iTunes/Spotify catalogs, LRCLIB synced lyrics, and YouTube videos without API keys.</p>
                             </div>
-                            <!-- Filter Pills -->
-                            <div class="glass-segmented">
-                                <button id="filterAll" onclick="setSearchFilter('all')" class="segmented-btn active">All</button>
-                                <button id="filterMusic" onclick="setSearchFilter('music')" class="segmented-btn">🎵 Music (FLAC/320k)</button>
-                                <button id="filterVideo" onclick="setSearchFilter('video')" class="segmented-btn">🎬 Videos</button>
+                            <div class="studio-segmented">
+                                <button id="filterAll" onclick="setSearchFilter('all')" class="segmented-btn active text-xs py-1.5 px-3">All</button>
+                                <button id="filterMusic" onclick="setSearchFilter('music')" class="segmented-btn text-xs py-1.5 px-3">Music (FLAC/320k)</button>
+                                <button id="filterVideo" onclick="setSearchFilter('video')" class="segmented-btn text-xs py-1.5 px-3">Videos</button>
                             </div>
                         </div>
 
-                        <div class="flex flex-col sm:flex-row gap-3">
+                        <div class="flex flex-col sm:flex-row gap-2.5">
                             <div class="relative flex-1">
-                                <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">search</span>
-                                <input id="searchInput" onkeydown="if(event.key==='Enter') executeSearch()" class="glass-input w-full pl-12 pr-4 placeholder:text-slate-500 font-medium" placeholder="Search track, album, artist, playlist, or video title..." type="text"/>
+                                <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 text-lg pointer-events-none">search</span>
+                                <input id="searchInput" onkeydown="if(event.key==='Enter') executeSearch()" class="studio-input w-full pl-11 pr-4" placeholder="Search track, album, artist, playlist, or video..." type="text"/>
                             </div>
-                            <button id="btnSearch" onclick="executeSearch()" class="btn-glass-primary px-8">
+                            <button id="btnSearch" onclick="executeSearch()" class="btn-primary px-6">
                                 <span>Search</span>
                                 <span class="material-symbols-outlined text-base">search</span>
                             </button>
                         </div>
                     </div>
 
-                    <!-- Search Loading State -->
-                    <div id="searchLoadingSection" class="hidden glass-panel p-10 flex flex-col items-center justify-center gap-3 text-center">
-                        <div class="w-8 h-8 rounded-full border-2 border-emerald-500/20 border-t-emerald-400 animate-spin"></div>
-                        <span class="text-xs text-slate-400 font-mono">Searching catalogs and checking lyrics availability...</span>
+                    <!-- Search Skeletons -->
+                    <div id="searchLoadingSection" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div class="studio-card p-4 space-y-3"><div class="h-14 skeleton-block"></div><div class="h-4 w-2/3 skeleton-block"></div><div class="h-8 skeleton-block"></div></div>
+                        <div class="studio-card p-4 space-y-3"><div class="h-14 skeleton-block"></div><div class="h-4 w-2/3 skeleton-block"></div><div class="h-8 skeleton-block"></div></div>
+                        <div class="studio-card p-4 space-y-3"><div class="h-14 skeleton-block"></div><div class="h-4 w-2/3 skeleton-block"></div><div class="h-8 skeleton-block"></div></div>
                     </div>
 
-                    <!-- Search Results Grid -->
-                    <div id="searchResultsSection" class="space-y-4 hidden">
-                        <div class="flex items-center justify-between pb-2 border-b border-white/10">
-                            <h3 id="searchResultsCount" class="font-bold text-base text-white">Results</h3>
-                            <span class="text-xs text-slate-400 font-mono">Click card to inspect metadata or download</span>
+                    <div id="searchResultsSection" class="space-y-3 hidden">
+                        <div class="flex items-center justify-between pb-2 border-b border-white/[0.08]">
+                            <h3 id="searchResultsCount" class="font-semibold text-sm text-white">Results</h3>
+                            <span class="text-xs text-zinc-400 font-mono">Click info icon to preview lyrics & tags</span>
                         </div>
-                        <div id="searchResultsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            <!-- Cards injected via JS -->
-                        </div>
+                        <div id="searchResultsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
                     </div>
                 </div>
 
                 <!-- ========================================================
                      3. UNKNOWN MEDIA SNIFFER TAB
                      ======================================================== -->
-                <div id="universalModeContainer" class="space-y-6 hidden">
-                    <!-- Sniffer Header -->
-                    <div class="glass-panel p-6 sm:p-8 space-y-4">
-                        <div class="flex flex-wrap items-center justify-between gap-4">
+                <div id="universalModeContainer" class="space-y-5 hidden panel-enter">
+                    <div class="studio-panel p-5 sm:p-6 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
                             <div>
                                 <div class="flex items-center gap-2.5">
-                                    <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                                        <span class="material-symbols-outlined text-emerald-400">screen_search_desktop</span>
-                                        Universal & Unknown Media Sniffer
-                                    </h2>
-                                    <span class="glass-pill active font-mono">
-                                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                                        Playwright Ready
-                                    </span>
+                                    <h2 class="text-lg font-bold text-white">Unknown Media Sniffer</h2>
+                                    <span class="studio-pill active font-mono">Playwright Ready</span>
                                 </div>
-                                <p class="text-xs text-slate-400 mt-1">
-                                    Sniffs video, audio, and subtitle streams from any webpage, nested iframes, or embedded players with lossless FFmpeg (-c copy) muxing.
-                                </p>
+                                <p class="text-xs text-zinc-400 mt-0.5">Extracts HLS, DASH, direct streams, and external subtitles from any webpage or nested iframe.</p>
                             </div>
+                            <button onclick="toggleRecipesPanel()" class="btn-secondary text-xs py-1.5 px-3">
+                                <span class="material-symbols-outlined text-sm text-emerald-400">receipt_long</span>
+                                <span>Site Recipes</span>
+                            </button>
                         </div>
 
-                        <button onclick="pasteToUniversalInput()" class="w-full btn-glass-secondary py-3 text-xs">
-                            <span class="material-symbols-outlined text-base text-emerald-400">content_paste</span>
-                            Paste Webpage or Stream URL from Clipboard
-                        </button>
-
-                        <div class="flex flex-col sm:flex-row gap-3">
+                        <div class="flex flex-col sm:flex-row gap-2.5">
                             <div class="relative flex-1">
-                                <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">link</span>
-                                <input id="uniUrlInput" onkeydown="if(event.key==='Enter') sniffUniversal()" class="glass-input w-full pl-12 pr-4 placeholder:text-slate-500 font-medium" placeholder="Paste any website URL, blog, embedded player, or manifest (.m3u8, .mpd)..." type="text"/>
+                                <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 text-lg pointer-events-none">link</span>
+                                <input id="uniUrlInput" onkeydown="if(event.key==='Enter') sniffUniversal()" class="studio-input w-full pl-11 pr-24" placeholder="Paste webpage URL, embedded player, or .m3u8 / .mpd manifest..." type="text"/>
+                                <button onclick="pasteToUniversalInput()" class="absolute right-2 top-1/2 -translate-y-1/2 btn-secondary py-1.5 px-2.5 text-xs">
+                                    <span class="material-symbols-outlined text-sm text-emerald-400">content_paste</span>
+                                    <span>Paste</span>
+                                </button>
                             </div>
-                            <button id="btnUniSniff" onclick="sniffUniversal()" class="btn-glass-primary px-8">
+                            <button id="btnUniSniff" onclick="sniffUniversal()" class="btn-primary px-6">
                                 <span id="uniBtnIcon" class="material-symbols-outlined text-base">travel_explore</span>
                                 <span id="uniBtnText">Sniff Streams</span>
                             </button>
                         </div>
 
-                        <!-- Sniffer Error Box -->
-                        <div id="uniErrorMsg" class="hidden p-4 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-sm flex items-center justify-between">
+                        <div id="uniErrorMsg" class="hidden p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center justify-between">
                             <span id="uniErrorText"></span>
-                            <button onclick="$('uniErrorMsg').classList.add('hidden')" class="text-xs font-bold text-rose-400 uppercase">Dismiss</button>
+                            <button onclick="$('uniErrorMsg').classList.add('hidden')" class="text-xs font-semibold text-rose-300">Dismiss</button>
                         </div>
                     </div>
 
-                    <!-- Scanning Radar Animation Box -->
-                    <div id="uniScanningBox" class="hidden glass-panel p-8 space-y-4">
-                        <div class="flex items-center gap-4">
-                            <div class="w-10 h-10 rounded-full border-3 border-emerald-500/20 border-t-emerald-400 animate-spin"></div>
-                            <div>
-                                <h4 class="text-sm font-bold text-white">Automated Stream Discovery Active</h4>
-                                <p id="uniScanningStatus" class="text-xs text-emerald-400 font-mono mt-0.5">
-                                    Traversing DOM, dismissing modals, and capturing master manifests...
-                                </p>
-                            </div>
+                    <!-- Site Recipes Manager Drawer -->
+                    <div id="siteRecipesPanel" class="hidden studio-panel p-5 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm font-bold text-white">Cached Site Recipes (site_recipes.json)</h3>
+                            <button onclick="loadSiteRecipes()" class="btn-secondary py-1 px-2.5 text-xs">Refresh</button>
+                        </div>
+                        <div id="siteRecipesList" class="space-y-2 text-xs"></div>
+                    </div>
+
+                    <div id="uniScanningBox" class="hidden studio-panel p-6 flex items-center gap-4">
+                        <div class="w-6 h-6 rounded-full border-2 border-emerald-500/30 border-t-emerald-400 animate-spin shrink-0"></div>
+                        <div>
+                            <h4 class="text-sm font-semibold text-white">Automated Stream Discovery Active</h4>
+                            <p id="uniScanningStatus" class="text-xs text-emerald-400 font-mono mt-0.5">Inspecting DOM and capturing manifests...</p>
                         </div>
                     </div>
 
-                    <!-- Stream Candidate Inspection & Track Selection Card -->
-                    <div id="uniResultsCard" class="hidden glass-panel-elevated p-6 sm:p-8 space-y-6">
-                        <!-- Stream Header -->
-                        <div class="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-4">
+                    <div id="uniResultsCard" class="hidden studio-panel-elevated p-5 sm:p-6 space-y-5 panel-enter">
+                        <div class="flex flex-wrap items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
                             <div class="space-y-1">
                                 <div class="flex items-center gap-2">
-                                    <span id="uniStreamTypeBadge" class="glass-pill active font-mono">HLS</span>
-                                    <h3 id="uniStreamTitle" class="text-lg font-bold text-white">Discovered Media Stream</h3>
+                                    <span id="uniStreamTypeBadge" class="studio-pill active font-mono">HLS</span>
+                                    <h3 id="uniStreamTitle" class="text-base font-bold text-white">Discovered Media Stream</h3>
                                 </div>
-                                <div class="flex items-center gap-3 text-xs text-slate-400 font-mono">
+                                <div class="flex items-center gap-2.5 text-xs text-zinc-400 font-mono">
                                     <span id="uniStreamDuration">Duration: --:--</span>
                                     <span>•</span>
-                                    <span id="uniStreamCandidatesCount">Streams Found: 1</span>
+                                    <span id="uniStreamCandidatesCount">Streams: 1</span>
                                 </div>
                             </div>
-
-                            <!-- Candidate Switcher -->
                             <div id="uniCandidateSwitcher" class="hidden flex items-center gap-2">
-                                <label class="text-xs font-bold text-slate-400 uppercase">Switch Stream:</label>
-                                <select id="uniCandidateSelect" onchange="onSwitchUniversalCandidate()" class="glass-select py-1.5 px-3 text-xs"></select>
+                                <label class="text-xs font-semibold text-zinc-400">Stream:</label>
+                                <select id="uniCandidateSelect" onchange="onSwitchUniversalCandidate()" class="studio-select py-1.5 text-xs"></select>
                             </div>
                         </div>
 
-                        <!-- DRM Alert -->
-                        <div id="uniDrmBanner" class="hidden p-4 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-start gap-3">
-                            <span class="material-symbols-outlined text-amber-400 text-xl">lock</span>
-                            <div>
-                                <h4 class="text-sm font-bold text-amber-300">DRM Protected Stream</h4>
-                                <p id="uniDrmNotice" class="text-xs text-amber-200/80 mt-0.5">
-                                    Protected with DRM encryption (Widevine / PlayReady / FairPlay).
-                                </p>
+                        <div id="uniDrmBanner" class="hidden status-banner-warning">
+                            <div class="flex items-center gap-2.5">
+                                <span class="material-symbols-outlined text-amber-400 text-lg">lock</span>
+                                <span id="uniDrmNotice">DRM Protection detected.</span>
                             </div>
                         </div>
 
-                        <!-- Track Controls Form -->
-                        <div id="uniDownloadControls" class="space-y-5">
-                            <!-- 1. Video Quality Selection -->
+                        <div id="uniDownloadControls" class="space-y-4">
                             <div class="space-y-2">
                                 <div class="flex items-center justify-between">
-                                    <label class="text-xs font-bold text-slate-300 uppercase tracking-wider">1. Select Video Quality</label>
-                                    <span id="uniSelectedQualityLabel" class="text-xs text-emerald-400 font-mono font-bold">1080p</span>
+                                    <label class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">1. Video Quality</label>
+                                    <span id="uniSelectedQualityLabel" class="text-xs text-emerald-400 font-mono font-semibold">1080p</span>
                                 </div>
                                 <div id="uniQualityPills" class="flex flex-wrap gap-2"></div>
                             </div>
-
-                            <!-- 2. Audio Rendition Selection -->
-                            <div id="uniAudioTrackWrapper" class="space-y-2">
-                                <label class="text-xs font-bold text-slate-300 uppercase tracking-wider">2. Audio Track</label>
-                                <select id="uniAudioSelect" class="glass-select w-full"></select>
+                            <div id="uniAudioTrackWrapper" class="space-y-1.5">
+                                <label class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">2. Audio Track</label>
+                                <select id="uniAudioSelect" class="studio-select w-full"></select>
                             </div>
-
-                            <!-- 3. Subtitles Selection -->
-                            <div id="uniSubtitlesWrapper" class="space-y-2">
+                            <div id="uniSubtitlesWrapper" class="space-y-1.5">
                                 <div class="flex items-center justify-between">
-                                    <label class="text-xs font-bold text-slate-300 uppercase tracking-wider">3. Subtitle Tracks</label>
+                                    <label class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">3. Subtitles</label>
                                     <div class="flex gap-2 text-xs">
                                         <button type="button" onclick="setAllUniversalSubs(true)" class="text-emerald-400 hover:underline">Select All</button>
-                                        <span class="text-slate-600">•</span>
-                                        <button type="button" onclick="setAllUniversalSubs(false)" class="text-slate-400 hover:underline">Clear All</button>
+                                        <button type="button" onclick="setAllUniversalSubs(false)" class="text-zinc-400 hover:underline">Clear</button>
                                     </div>
                                 </div>
-                                <div id="uniSubtitlesList" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 bg-black/20 p-3 rounded-xl border border-white/10 max-h-40 overflow-y-auto"></div>
+                                <div id="uniSubtitlesList" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 studio-inner p-3 max-h-36 overflow-y-auto"></div>
                             </div>
-
-                            <!-- 4. Container Format -->
-                            <div class="space-y-2">
-                                <label class="text-xs font-bold text-slate-300 uppercase tracking-wider">4. Mux Container</label>
-                                <div class="flex gap-6">
-                                    <label class="flex items-center gap-2 cursor-pointer text-sm font-medium">
-                                        <input type="radio" name="uniOutputFormat" value="mkv" checked class="text-emerald-500 focus:ring-emerald-500 bg-slate-900 border-white/20"/>
-                                        <span class="text-white">MKV (Lossless stream copy, all tracks)</span>
-                                    </label>
-                                    <label class="flex items-center gap-2 cursor-pointer text-sm font-medium">
-                                        <input type="radio" name="uniOutputFormat" value="mp4" class="text-emerald-500 focus:ring-emerald-500 bg-slate-900 border-white/20"/>
-                                        <span class="text-white">MP4</span>
-                                    </label>
-                                </div>
+                            <div class="flex flex-wrap items-center gap-5">
+                                <label class="flex items-center gap-2 cursor-pointer text-xs font-medium text-zinc-200">
+                                    <input type="radio" name="uniOutputFormat" value="mkv" checked class="text-emerald-500 bg-zinc-900 border-white/20"/>
+                                    <span>MKV (Lossless stream copy)</span>
+                                </label>
+                                <label class="flex items-center gap-2 cursor-pointer text-xs font-medium text-zinc-200">
+                                    <input type="radio" name="uniOutputFormat" value="mp4" class="text-emerald-500 bg-zinc-900 border-white/20"/>
+                                    <span>MP4</span>
+                                </label>
                             </div>
-
-                            <!-- Start Universal Download Button -->
-                            <button id="btnUniStartDownload" onclick="startUniversalDownload()" class="w-full btn-glass-primary py-4 text-base">
-                                <span class="material-symbols-outlined text-xl">download</span>
+                            <button id="btnUniStartDownload" onclick="startUniversalDownload()" class="w-full btn-primary py-3">
+                                <span class="material-symbols-outlined text-lg">download</span>
                                 <span>Download & Lossless Mux via FFmpeg</span>
                             </button>
                         </div>
                     </div>
 
-                    <!-- Universal Progress Section -->
-                    <div id="uniProgressSection" class="hidden glass-panel-elevated p-6 sm:p-8 space-y-4">
+                    <div id="uniProgressSection" class="hidden studio-panel-elevated p-5 space-y-3">
                         <div class="flex items-center justify-between">
-                            <span id="uniProgressStatus" class="font-bold text-white text-sm">Downloading fragments...</span>
+                            <span id="uniProgressStatus" class="font-semibold text-white text-sm">Downloading stream...</span>
                             <div class="flex items-center gap-3">
-                                <span id="uniProgPercent" class="font-mono text-emerald-400 font-bold text-base">0%</span>
-                                <button onclick="cancelUniversalDownload()" class="btn-glass-danger py-1 px-3 text-xs flex items-center gap-1">
-                                    <span class="material-symbols-outlined text-sm">close</span>
-                                    <span>Cancel</span>
-                                </button>
+                                <span id="uniProgPercent" class="font-mono text-emerald-400 font-bold text-sm">0%</span>
+                                <button onclick="cancelUniversalDownload()" class="btn-danger">Cancel</button>
                             </div>
                         </div>
-                        <div class="progress-bar-container">
-                            <div id="uniProgressBarFill" class="progress-bar-fill"></div>
-                        </div>
-                        <div class="flex flex-wrap items-center justify-between text-xs font-mono text-slate-400 pt-1">
+                        <div class="progress-bar-container"><div id="uniProgressBarFill" class="progress-bar-fill"></div></div>
+                        <div class="flex justify-between text-xs font-mono text-zinc-400">
                             <span id="uniProgSpeed">0 KB/s</span>
                             <span id="uniProgSize">0 MB / 0 MB</span>
                             <span id="uniProgEta">ETA: --:--</span>
                         </div>
                     </div>
 
-                    <!-- Universal Complete Section -->
-                    <div id="uniCompleteSection" class="hidden glass-panel-elevated p-8 text-center space-y-5 animate-fadeIn">
-                        <div class="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto shadow-xl">
-                            <span class="material-symbols-outlined text-4xl">check_circle</span>
+                    <div id="uniCompleteSection" class="hidden studio-panel-elevated p-6 text-center space-y-4">
+                        <div class="w-12 h-12 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 flex items-center justify-center mx-auto">
+                            <span class="material-symbols-outlined text-2xl">check_circle</span>
                         </div>
-                        <div class="space-y-1">
-                            <h3 id="uniCompleteTitle" class="text-2xl font-bold text-white">Download & Muxing Complete!</h3>
-                            <p id="uniCompleteDetail" class="text-xs text-slate-400 font-mono"></p>
-                        </div>
-                        <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
-                            <button onclick="openDownloadsFolder()" class="btn-glass-primary">Show in Folder</button>
-                            <button onclick="resetUniversalUI()" class="btn-glass-secondary">Sniff Another URL</button>
+                        <h3 id="uniCompleteTitle" class="text-lg font-bold text-white">Download Complete</h3>
+                        <p id="uniCompleteDetail" class="text-xs text-zinc-400 font-mono"></p>
+                        <div class="flex justify-center gap-2.5">
+                            <button onclick="openDownloadsFolder()" class="btn-primary text-xs">Show in Folder</button>
+                            <button onclick="resetUniversalUI()" class="btn-secondary text-xs">Sniff Another</button>
                         </div>
                     </div>
                 </div>
 
                 <!-- ========================================================
-                     4. LIBRARY & DOWNLOAD HISTORY TAB
+                     4. WATCHLIST SYNC TAB (Option 25 parity)
                      ======================================================== -->
-                <div id="historyModeContainer" class="space-y-6 hidden">
-                    <div class="glass-panel p-6 sm:p-8 space-y-5">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div id="watchlistModeContainer" class="space-y-5 hidden panel-enter">
+                    <div class="studio-panel p-5 sm:p-6 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
                             <div>
-                                <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                                    <span class="material-symbols-outlined text-emerald-400">history</span>
-                                    Download Library & Archive
-                                </h2>
-                                <p class="text-xs text-slate-400 mt-1">Complete history of saved videos, tracks, and sniffed streams.</p>
+                                <h2 class="text-lg font-bold text-white">Playlist & Channel Watchlist Sync</h2>
+                                <p class="text-xs text-zinc-400">Save YouTube or Spotify playlists/channels and sync only newly added tracks or videos.</p>
+                            </div>
+                            <button onclick="syncWatchlist(null)" class="btn-primary text-xs py-2 px-4">
+                                <span class="material-symbols-outlined text-base">sync</span>
+                                <span>Sync All Now</span>
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+                            <input id="wlUrlInput" class="studio-input md:col-span-5 text-xs" placeholder="Playlist or channel URL..."/>
+                            <input id="wlTitleInput" class="studio-input md:col-span-3 text-xs" placeholder="Custom label (optional)"/>
+                            <select id="wlModeSelect" class="studio-select md:col-span-2 text-xs">
+                                <option value="video">Video (1080p)</option>
+                                <option value="audio">Audio (MP3/FLAC)</option>
+                            </select>
+                            <button onclick="addWatchlistItem()" class="btn-secondary md:col-span-2 text-xs">
+                                <span class="material-symbols-outlined text-base text-emerald-400">add</span>
+                                <span>Add Feed</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="watchlistGrid" class="space-y-2.5"></div>
+                </div>
+
+                <!-- ========================================================
+                     5. STUDIO TOOLS TAB (Option 26 parity + Media Player)
+                     ======================================================== -->
+                <div id="toolsModeContainer" class="space-y-5 hidden panel-enter">
+                    <div class="studio-panel p-5 sm:p-6 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h2 class="text-lg font-bold text-white">Local Media Studio Tools</h2>
+                                <p class="text-xs text-zinc-400">Preview downloaded files in-browser, convert containers, extract audio, trim clips, normalize loudness, or clean .srt subtitles.</p>
+                            </div>
+                            <button onclick="loadStudioFiles()" class="btn-secondary text-xs py-2 px-3">
+                                <span class="material-symbols-outlined text-base">refresh</span>
+                                <span>Refresh Files</span>
+                            </button>
+                        </div>
+
+                        <!-- Action Bar for Selected File -->
+                        <div class="studio-inner p-4 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-xs font-mono text-zinc-400">Selected file:</span>
+                                <span id="toolSelectedFileLabel" class="text-xs font-mono text-emerald-400 truncate max-w-xl">None selected — pick a file below</span>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                                <select id="toolActionSelect" onchange="onToolActionChange()" class="studio-select text-xs">
+                                    <option value="convert">Convert Video (MP4/MKV/WebM)</option>
+                                    <option value="extract_audio">Extract Audio (MP3/FLAC/M4A/OPUS)</option>
+                                    <option value="trim">Trim / Cut Clip</option>
+                                    <option value="loudnorm">Normalize Loudness (EBU R128)</option>
+                                    <option value="clean_subtitles">Clean & Score .srt (Subtitle AI)</option>
+                                </select>
+
+                                <select id="toolFormatSelect" class="studio-select text-xs">
+                                    <option value="mp4">MP4</option>
+                                    <option value="mkv">MKV</option>
+                                    <option value="webm">WebM</option>
+                                </select>
+
+                                <input id="toolClipRange" class="hidden studio-input text-xs font-mono py-2" placeholder="00:30-01:45"/>
+
+                                <button id="btnRunTool" onclick="runStudioTool()" class="btn-primary text-xs py-2 lg:col-span-2">
+                                    <span class="material-symbols-outlined text-base">play_arrow</span>
+                                    <span>Run Tool</span>
+                                </button>
+                            </div>
+                            <div id="toolResultBanner" class="hidden text-xs font-mono text-emerald-400 pt-1"></div>
+                        </div>
+                    </div>
+
+                    <div id="studioFilesList" class="space-y-2"></div>
+                </div>
+
+                <!-- ========================================================
+                     6. LIBRARY & HISTORY TAB
+                     ======================================================== -->
+                <div id="historyModeContainer" class="space-y-5 hidden panel-enter">
+                    <div class="studio-panel p-5 sm:p-6 space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                                <h2 class="text-lg font-bold text-white">Download Library & Archive</h2>
+                                <p class="text-xs text-zinc-400">Complete history with in-browser media preview, failed-item retry, and platform breakdown.</p>
                             </div>
                             <div class="flex items-center gap-2">
-                                <button onclick="openDownloadsFolder()" class="btn-glass-secondary text-xs py-2 px-3">
+                                <button onclick="openDownloadsFolder()" class="btn-secondary text-xs py-1.5 px-3">
                                     <span class="material-symbols-outlined text-sm">folder_open</span>
-                                    Open Directory
+                                    <span>Directory</span>
                                 </button>
-                                <button onclick="confirmClearHistory()" class="btn-glass-secondary text-xs py-2 px-3 text-rose-400 hover:text-rose-300">
+                                <button onclick="confirmClearHistory()" class="btn-danger text-xs py-1.5 px-3">
                                     <span class="material-symbols-outlined text-sm">delete_sweep</span>
-                                    Clear History
+                                    <span>Clear</span>
                                 </button>
                             </div>
                         </div>
 
-                        <!-- Search Filter in History -->
+                        <!-- Platform Breakdown Pills -->
+                        <div id="historyPlatformStats" class="flex flex-wrap gap-2"></div>
+
                         <div class="relative">
-                            <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-base">search</span>
-                            <input id="historyFilterInput" oninput="filterHistoryList(this.value)" class="glass-input w-full pl-10 pr-4 py-2.5 text-xs placeholder:text-slate-500 font-medium" placeholder="Filter download history by title or platform..."/>
+                            <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 text-base pointer-events-none">search</span>
+                            <input id="historyFilterInput" oninput="filterHistoryList(this.value)" class="studio-input w-full pl-9 pr-4 py-2 text-xs" placeholder="Filter by title or platform..."/>
                         </div>
 
-                        <!-- History List -->
-                        <div id="historyList" class="space-y-2 pt-2">
-                            <div class="text-center py-10 text-slate-500 text-sm font-medium">Loading downloads...</div>
-                        </div>
+                        <div id="historyList" class="space-y-2 pt-1"></div>
                     </div>
                 </div>
 
             </main>
-
-            <!-- Sticky Mini Player / Progress Widget (when working in background) -->
-            <div id="floatingTaskHud" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-40 glass-panel-elevated py-3 px-5 rounded-2xl flex items-center gap-4 shadow-2xl border border-white/20 animate-fadeIn">
-                <div class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></div>
-                <div class="text-xs space-y-0.5">
-                    <div id="hudTaskTitle" class="font-bold text-white max-w-xs truncate">Downloading media...</div>
-                    <div class="flex items-center gap-3 text-slate-400 font-mono text-[11px]">
-                        <span id="hudTaskPercent" class="text-emerald-400 font-bold">0%</span>
-                        <span id="hudTaskSpeed">0 KB/s</span>
-                        <span id="hudTaskEta">ETA: --:--</span>
-                    </div>
-                </div>
-            </div>
-
         </div>
     </div>
 
     <!-- ========================================================
-         MODALS & DIALOGS
+         MODALS
          ======================================================== -->
 
-    <!-- PLAYLIST SONG EXPLORER MODAL -->
-    <div id="playlistModal" class="hidden glass-modal-backdrop">
-        <div class="glass-modal-panel max-w-4xl w-full">
-            <!-- Modal Header -->
-            <div class="p-6 border-b border-white/10 flex items-center justify-between bg-black/30">
-                <div class="flex items-center gap-4">
-                    <img id="playlistModalThumb" class="w-16 h-16 rounded-xl object-cover border border-white/15 bg-black/40 shadow-lg" src="" alt="Cover"/>
+    <!-- Playlist Song Explorer Modal -->
+    <div id="playlistModal" class="hidden studio-modal-backdrop">
+        <div class="studio-modal-panel max-w-4xl w-full">
+            <div class="p-5 border-b border-white/[0.08] flex items-center justify-between bg-black/25">
+                <div class="flex items-center gap-3.5">
+                    <img id="playlistModalThumb" class="w-14 h-14 rounded-lg object-cover border border-white/10 bg-black" src="" alt="Cover"/>
                     <div>
-                        <span class="text-[10px] font-bold text-emerald-400 tracking-widest uppercase font-mono" id="playlistModalType">PLAYLIST EXPLORER</span>
-                        <h3 id="playlistModalTitle" class="text-lg font-bold text-white line-clamp-1"></h3>
-                        <p id="playlistModalSubtitle" class="text-xs text-slate-400"></p>
+                        <span class="text-[10px] font-bold text-emerald-400 tracking-wider uppercase font-mono" id="playlistModalType">PLAYLIST EXPLORER</span>
+                        <h3 id="playlistModalTitle" class="text-base font-bold text-white line-clamp-1"></h3>
+                        <p id="playlistModalSubtitle" class="text-xs text-zinc-400"></p>
                     </div>
                 </div>
-                <button onclick="closePlaylistModal()" class="p-2 rounded-xl hover:bg-white/10 text-slate-400 hover:text-white transition-colors">
+                <button onclick="closePlaylistModal()" aria-label="Close modal" class="p-1.5 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white">
                     <span class="material-symbols-outlined">close</span>
                 </button>
             </div>
-
-            <!-- Action Controls -->
-            <div class="px-6 py-3 border-b border-white/10 bg-black/20 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div class="px-5 py-2.5 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div class="flex items-center gap-2">
-                    <button onclick="selectAllPlaylistTracks(true)" class="btn-glass-secondary py-1.5 px-3 text-xs">Select All</button>
-                    <button onclick="selectAllPlaylistTracks(false)" class="btn-glass-secondary py-1.5 px-3 text-xs">Deselect</button>
-                    <span id="playlistSelectionCount" class="text-slate-400 font-mono ml-2">0 selected</span>
+                    <button onclick="selectAllPlaylistTracks(true)" class="btn-secondary py-1 px-2.5 text-xs">Select All</button>
+                    <button onclick="selectAllPlaylistTracks(false)" class="btn-secondary py-1 px-2.5 text-xs">Deselect</button>
+                    <span id="playlistSelectionCount" class="text-zinc-400 font-mono ml-1">0 selected</span>
                 </div>
                 <div class="flex items-center gap-2">
-                    <select id="playlistDownloadQuality" class="glass-select py-1.5 px-3 text-xs">
-                        <option value="flac">FLAC Lossless + Synced Lyrics (.lrc)</option>
-                        <option value="320k">MP3 320 kbps Extreme</option>
+                    <select id="playlistDownloadQuality" class="studio-select py-1.5 text-xs">
+                        <option value="flac">FLAC Lossless + Lyrics</option>
+                        <option value="320k">MP3 320 kbps</option>
                     </select>
-                    <button onclick="downloadSelectedPlaylistTracks()" id="btnDownloadSelected" class="btn-glass-primary py-1.5 px-4 text-xs">
+                    <button onclick="downloadSelectedPlaylistTracks()" id="btnDownloadSelected" class="btn-primary py-1.5 px-3.5 text-xs">
                         <span class="material-symbols-outlined text-sm">download</span>
                         <span>Download Selected</span>
                     </button>
                 </div>
             </div>
-
-            <!-- Tracklist Table -->
             <div class="flex-1 overflow-y-auto p-4 space-y-1.5" id="playlistTrackList"></div>
         </div>
     </div>
 
-    <!-- METADATA & LYRICS INSPECTOR MODAL -->
-    <div id="inspectModal" class="hidden glass-modal-backdrop">
-        <div class="glass-modal-panel max-w-2xl w-full">
-            <div class="p-6 border-b border-white/10 flex items-center justify-between bg-black/30">
-                <h3 class="text-base font-bold text-white flex items-center gap-2">
-                    <span class="material-symbols-outlined text-emerald-400">info</span>
-                    Metadata & Lyrics Inspector
+    <!-- Metadata & Lyrics Inspector Modal -->
+    <div id="inspectModal" class="hidden studio-modal-backdrop">
+        <div class="studio-modal-panel max-w-2xl w-full">
+            <div class="p-5 border-b border-white/[0.08] flex items-center justify-between bg-black/25">
+                <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                    <span class="material-symbols-outlined text-emerald-400 text-lg">info</span>
+                    <span>Metadata & Lyrics Inspector</span>
                 </h3>
-                <button onclick="closeInspectModal()" class="p-2 rounded-xl hover:bg-white/10 text-slate-400 hover:text-white">
+                <button onclick="closeInspectModal()" aria-label="Close modal" class="p-1.5 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white">
                     <span class="material-symbols-outlined">close</span>
                 </button>
             </div>
-            <div class="p-6 overflow-y-auto space-y-4 max-h-[75vh]" id="inspectModalContent"></div>
+            <div class="p-5 overflow-y-auto space-y-4 max-h-[75vh]" id="inspectModalContent"></div>
         </div>
     </div>
 
-    <!-- SETTINGS MODAL -->
-    <div id="settingsModal" class="hidden glass-modal-backdrop">
-        <div class="glass-modal-panel max-w-xl w-full">
-            <div class="p-6 border-b border-white/10 flex items-center justify-between bg-black/30">
-                <h3 class="text-base font-bold text-white flex items-center gap-2">
-                    <span class="material-symbols-outlined text-cyan-400">settings</span>
-                    VAULT Preferences & Diagnostics
-                </h3>
-                <button onclick="closeSettingsModal()" class="p-2 rounded-xl hover:bg-white/10 text-slate-400 hover:text-white">
-                    <span class="material-symbols-outlined">close</span>
-                </button>
+    <!-- Bigger Customized Detailed Iframe Media Preview Modal -->
+    <div id="previewModal" class="hidden studio-modal-backdrop" style="padding: 14px;">
+        <div class="studio-modal-panel max-w-[1400px] w-[96vw] h-[90vh] flex flex-col overflow-hidden">
+            <div class="px-4 py-2.5 border-b border-white/[0.08] flex items-center justify-between bg-black/50 shrink-0">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="material-symbols-outlined text-emerald-400 text-lg shrink-0">play_circle</span>
+                    <h3 id="previewModalTitle" class="text-sm font-bold text-white truncate pr-4">Media Preview</h3>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button onclick="popOutFromModal()" class="btn-secondary py-1.5 px-3 text-xs" title="Pop out player window and stop this tab">
+                        <span class="material-symbols-outlined text-sm text-emerald-400">open_in_new</span>
+                        <span>Pop Out</span>
+                    </button>
+                    <button onclick="closePreviewModal()" aria-label="Close preview" class="p-1.5 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white">
+                        <span class="material-symbols-outlined">close</span>
+                    </button>
+                </div>
             </div>
-            <div class="p-6 space-y-5 overflow-y-auto max-h-[75vh]">
-                <div class="space-y-1.5">
-                    <label class="text-xs font-bold text-slate-300 uppercase">Downloads Storage Directory</label>
-                    <div class="flex gap-2">
-                        <input id="settingBaseDir" class="glass-input flex-1 text-xs font-mono" readonly/>
-                        <button onclick="openDownloadsFolder()" class="btn-glass-secondary text-xs px-3">Open</button>
-                    </div>
-                </div>
-
-                <div class="space-y-1.5">
-                    <label class="text-xs font-bold text-slate-300 uppercase">Default Filename Pattern</label>
-                    <input id="settingOutputTemplate" class="glass-input w-full text-xs font-mono" placeholder="%(title)s.%(ext)s"/>
-                </div>
-
-                <div class="space-y-3 pt-2">
-                    <label class="flex items-center gap-3 cursor-pointer text-sm font-medium">
-                        <input type="checkbox" id="settingEmbedThumbnail" class="rounded bg-slate-900 border-white/20 text-emerald-500 focus:ring-emerald-500 w-4 h-4"/>
-                        <span class="text-slate-200">Embed High-Resolution Artwork into Audio/Video Metadata</span>
-                    </label>
-                    <label class="flex items-center gap-3 cursor-pointer text-sm font-medium">
-                        <input type="checkbox" id="settingEmbedMetadata" class="rounded bg-slate-900 border-white/20 text-emerald-500 focus:ring-emerald-500 w-4 h-4"/>
-                        <span class="text-slate-200">Embed ID3v2 / Vorbis Tags (Title, Artist, Album, Year, ISRC)</span>
-                    </label>
-                </div>
-
-                <!-- Diagnostics Panel -->
-                <div class="glass-inner p-4 space-y-2 text-xs font-mono text-slate-300">
-                    <div class="flex justify-between">
-                        <span class="text-slate-400">yt-dlp Core:</span>
-                        <span id="diagYtdlp" class="text-emerald-400">Loading...</span>
-                    </div>
-                    <div class="flex justify-between">
-                        <span class="text-slate-400">FFmpeg Multiplexer:</span>
-                        <span id="diagFfmpeg" class="text-emerald-400">Loading...</span>
-                    </div>
-                    <div class="flex justify-between">
-                        <span class="text-slate-400">Playwright Engine:</span>
-                        <span id="diagPlaywright" class="text-emerald-400">Loading...</span>
-                    </div>
-                    <div class="flex justify-between">
-                        <span class="text-slate-400">SpotiFLAC Scraper:</span>
-                        <span class="text-emerald-400">Available</span>
-                    </div>
-                </div>
-
-                <div class="flex justify-end gap-3 pt-2">
-                    <button onclick="closeSettingsModal()" class="btn-glass-secondary text-xs">Cancel</button>
-                    <button onclick="saveSettings()" class="btn-glass-primary text-xs px-6">Save Preferences</button>
-                </div>
+            <div id="previewModalBody" class="flex-1 min-h-0 bg-black relative">
+                <iframe id="previewIframe" class="w-full h-full border-0 block" allow="autoplay; fullscreen" allowfullscreen src="about:blank"></iframe>
             </div>
         </div>
     </div>
 
-    <!-- Toast Notification -->
-    <div id="toast">
+    <!-- Preferences & System Maintenance Modal -->
+    <div id="settingsModal" class="hidden studio-modal-backdrop">
+        <div class="studio-modal-panel max-w-2xl w-full">
+            <div class="p-5 border-b border-white/[0.08] flex items-center justify-between bg-black/25">
+                <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                    <span class="material-symbols-outlined text-emerald-400 text-lg">settings</span>
+                    <span>Preferences, Cookies & System Tools</span>
+                </h3>
+                <button onclick="closeSettingsModal()" aria-label="Close settings" class="p-1.5 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+            <div class="p-5 space-y-5 overflow-y-auto max-h-[78vh]">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <label class="text-[11px] font-semibold text-zinc-400 uppercase">Base Download Directory</label>
+                        <input id="settingBaseDir" class="studio-input w-full text-xs font-mono py-2"/>
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[11px] font-semibold text-zinc-400 uppercase">Filename Template</label>
+                        <input id="settingOutputTemplate" class="studio-input w-full text-xs font-mono py-2" placeholder="%(title)s.%(ext)s"/>
+                    </div>
+                </div>
+
+                <!-- Cookies.txt Manager -->
+                <div class="studio-inner p-3.5 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="text-[11px] font-semibold text-zinc-300 uppercase">Netscape cookies.txt (for private/auth sites)</label>
+                        <button onclick="clearCookiesFile()" class="text-xs text-rose-400 hover:underline">Clear</button>
+                    </div>
+                    <div class="flex flex-wrap gap-2 items-center">
+                        <input id="settingCookiesFile" class="studio-input flex-1 text-xs font-mono py-1.5" readonly placeholder="No cookies.txt configured"/>
+                        <label class="btn-secondary text-xs py-1.5 px-3 cursor-pointer">
+                            <span>Upload .txt</span>
+                            <input type="file" id="cookiesUploadInput" accept=".txt" class="hidden" onchange="uploadCookiesFile(this)"/>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- CLI-Parity Feature Toggles -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <label class="flex items-center gap-2.5 cursor-pointer studio-inner p-2.5">
+                        <input type="checkbox" id="settingEmbedThumbnail" class="rounded bg-zinc-900 border-white/20 text-emerald-500 w-4 h-4"/>
+                        <span>Embed Cover Art / Thumbnail</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 cursor-pointer studio-inner p-2.5">
+                        <input type="checkbox" id="settingEmbedMetadata" class="rounded bg-zinc-900 border-white/20 text-emerald-500 w-4 h-4"/>
+                        <span>Embed ID3 / Metadata Tags</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 cursor-pointer studio-inner p-2.5">
+                        <input type="checkbox" id="settingOrganizePlatform" class="rounded bg-zinc-900 border-white/20 text-emerald-500 w-4 h-4"/>
+                        <span>Organize by Platform</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 cursor-pointer studio-inner p-2.5">
+                        <input type="checkbox" id="settingOrganizePlaylist" class="rounded bg-zinc-900 border-white/20 text-emerald-500 w-4 h-4"/>
+                        <span>Organize Playlists in Folders</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 cursor-pointer studio-inner p-2.5">
+                        <input type="checkbox" id="settingDownloadArchive" class="rounded bg-zinc-900 border-white/20 text-emerald-500 w-4 h-4"/>
+                        <span>Skip Duplicates (Archive)</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 cursor-pointer studio-inner p-2.5">
+                        <input type="checkbox" id="settingSponsorBlock" class="rounded bg-zinc-900 border-white/20 text-emerald-500 w-4 h-4"/>
+                        <span>SponsorBlock (skip sponsors)</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 cursor-pointer studio-inner p-2.5">
+                        <input type="checkbox" id="settingSplitChapters" class="rounded bg-zinc-900 border-white/20 text-emerald-500 w-4 h-4"/>
+                        <span>Split Videos by Chapters</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 cursor-pointer studio-inner p-2.5">
+                        <input type="checkbox" id="settingCleanSubtitles" class="rounded bg-zinc-900 border-white/20 text-emerald-500 w-4 h-4"/>
+                        <span>Clean Subtitles (Subtitle AI)</span>
+                    </label>
+                </div>
+
+                <!-- System Diagnostics & Actions -->
+                <div class="studio-inner p-4 space-y-3 text-xs font-mono">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div><span class="text-zinc-400">yt-dlp:</span> <span id="diagYtdlp" class="text-emerald-400">--</span></div>
+                        <div><span class="text-zinc-400">FFmpeg:</span> <span id="diagFfmpeg" class="text-emerald-400">--</span></div>
+                        <div><span class="text-zinc-400">Playwright:</span> <span id="diagPlaywright" class="text-emerald-400">--</span></div>
+                    </div>
+                    <div class="flex flex-wrap gap-2 pt-2 border-t border-white/[0.06] font-sans">
+                        <button onclick="installFfmpegFromWeb()" class="btn-secondary text-xs py-1.5 px-3">
+                            <span class="material-symbols-outlined text-sm text-emerald-400">download</span>
+                            <span>Install / Update FFmpeg</span>
+                        </button>
+                        <button onclick="updateYtdlpFromWeb()" class="btn-secondary text-xs py-1.5 px-3">
+                            <span class="material-symbols-outlined text-sm">upgrade</span>
+                            <span>Update yt-dlp</span>
+                        </button>
+                        <button onclick="clearTempFromWeb()" class="btn-secondary text-xs py-1.5 px-3">
+                            <span class="material-symbols-outlined text-sm">cleaning_services</span>
+                            <span>Clear Temp</span>
+                        </button>
+                        <button onclick="verifyDirsFromWeb()" class="btn-secondary text-xs py-1.5 px-3">
+                            <span class="material-symbols-outlined text-sm">folder_check</span>
+                            <span>Verify Dirs</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2.5">
+                    <button onclick="closeSettingsModal()" class="btn-secondary text-xs">Cancel</button>
+                    <button onclick="saveSettings()" class="btn-primary text-xs px-5">Save Preferences</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" role="status" aria-live="polite">
         <span id="toastIcon" class="material-symbols-outlined text-lg">check_circle</span>
         <span id="toastMessage"></span>
     </div>
 
-    <!-- Frontend Controller Script -->
     <script src="/static/js/app.js"></script>
 </body>
 </html>
