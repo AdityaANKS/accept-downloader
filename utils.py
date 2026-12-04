@@ -246,14 +246,67 @@ def find_file(directory: str,
     return files[0][0]
 
 
+def _get_ffmpeg_search_dirs(base_dir: Optional[str] = None) -> List[str]:
+    """Return candidate local bin directories that may contain bundled FFmpeg."""
+    dirs: List[str] = []
+    if base_dir:
+        dirs.append(os.path.join(base_dir, "bin"))
+    else:
+        try:
+            from config import Config
+            if getattr(Config, "BASE_DIR", None):
+                dirs.append(os.path.join(Config.BASE_DIR, "bin"))
+        except Exception:
+            pass
+    project_bin = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bin")
+    dirs.append(project_bin)
+    # Deduplicate while preserving order
+    seen = set()
+    unique: List[str] = []
+    for d in dirs:
+        norm = os.path.normcase(os.path.abspath(d))
+        if norm not in seen:
+            seen.add(norm)
+            unique.append(os.path.abspath(d))
+    return unique
+
+
+def get_local_ffmpeg_dir(base_dir: Optional[str] = None) -> str:
+    """Return the downloader's local bin directory for storing FFmpeg."""
+    if base_dir:
+        return os.path.join(os.path.abspath(base_dir), "bin")
+    try:
+        from config import Config
+        if getattr(Config, "BASE_DIR", None):
+            return os.path.join(os.path.abspath(Config.BASE_DIR), "bin")
+    except Exception:
+        pass
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "bin")
+
+
+def ensure_ffmpeg_in_path(base_dir: Optional[str] = None) -> Optional[str]:
+    """Ensure local downloader bin/ FFmpeg is prepended to PATH if present."""
+    exe_name = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
+    for d in _get_ffmpeg_search_dirs(base_dir):
+        candidate = os.path.join(d, exe_name)
+        if os.path.isfile(candidate):
+            current_path = os.environ.get("PATH", "")
+            path_parts = [os.path.normcase(os.path.abspath(p)) for p in current_path.split(os.pathsep) if p]
+            if os.path.normcase(d) not in path_parts:
+                os.environ["PATH"] = d + os.pathsep + current_path if current_path else d
+            return candidate
+    return shutil.which("ffmpeg")
+
+
 def check_ffmpeg() -> bool:
-    """Check if FFmpeg is available"""
+    """Check if FFmpeg is available (on PATH or in downloader's local bin folder)."""
+    ensure_ffmpeg_in_path()
     try:
         startupinfo = None
         if os.name == 'nt':
             startupinfo = subprocess.STARTUPINFO()
             startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        
+
         result = subprocess.run(
             ['ffmpeg', '-version'],
             capture_output=True,
@@ -262,6 +315,219 @@ def check_ffmpeg() -> bool:
         return result.returncode == 0
     except Exception:
         return False
+
+
+def get_ffmpeg_version() -> Optional[str]:
+    """Return installed FFmpeg version string, or None if unavailable."""
+    ensure_ffmpeg_in_path()
+    try:
+        startupinfo = None
+        if os.name == 'nt':
+            startupinfo = subprocess.STARTUPINFO()
+            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        res = subprocess.run(
+            ['ffmpeg', '-version'],
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            errors='replace',
+            startupinfo=startupinfo,
+            timeout=10,
+        )
+        if res.returncode == 0 and res.stdout:
+            first_line = res.stdout.splitlines()[0]
+            m = re.search(r'ffmpeg version\s+([^\s]+)', first_line, re.IGNORECASE)
+            if m:
+                return m.group(1)
+            return first_line[:40]
+    except Exception:
+        pass
+    return None
+
+
+def get_latest_ffmpeg_release() -> Tuple[str, str]:
+    """Resolve the latest stable FFmpeg release (version, download_url) for the current OS."""
+    import platform as _plat
+    import requests
+
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36"
+    }
+
+    if sys.platform == "win32":
+        # 1. Official Gyan.dev stable GitHub mirror (fast GitHub CDN)
+        try:
+            r = requests.get("https://api.github.com/repos/GyanD/codexffmpeg/releases/latest", headers=headers, timeout=12)
+            if r.status_code == 200:
+                data = r.json()
+                tag = data.get("tag_name") or "latest"
+                for asset in data.get("assets", []):
+                    name = (asset.get("name") or "").lower()
+                    if "essentials" in name and name.endswith(".zip"):
+                        return tag, asset["browser_download_url"]
+                for asset in data.get("assets", []):
+                    name = (asset.get("name") or "").lower()
+                    if "full_build.zip" in name and "shared" not in name:
+                        return tag, asset["browser_download_url"]
+        except Exception:
+            pass
+
+        # 2. BtbN FFmpeg-Builds GitHub release fallback (prefer versioned n* release)
+        try:
+            r = requests.get("https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/latest", headers=headers, timeout=12)
+            if r.status_code == 200:
+                data = r.json()
+                for asset in data.get("assets", []):
+                    name = asset.get("name") or ""
+                    if re.match(r"ffmpeg-n\d+\.\d+.*-win64-gpl.*\.zip$", name) and "shared" not in name:
+                        m_ver = re.search(r"ffmpeg-n([\d.]+)", name)
+                        return (m_ver.group(1) if m_ver else "latest"), asset["browser_download_url"]
+                for asset in data.get("assets", []):
+                    name = (asset.get("name") or "").lower()
+                    if "win64-gpl.zip" in name and "shared" not in name:
+                        return "latest", asset["browser_download_url"]
+        except Exception:
+            pass
+
+        # 3. Direct gyan.dev redirect fallback
+        try:
+            ver_r = requests.get("https://www.gyan.dev/ffmpeg/builds/release-version", headers=headers, timeout=10)
+            ver = ver_r.text.strip() if ver_r.status_code == 200 and len(ver_r.text.strip()) < 24 else "latest"
+        except Exception:
+            ver = "latest"
+        return ver, "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
+
+    elif sys.platform == "darwin":
+        return "latest", "https://evermeet.cx/ffmpeg/getrelease/zip"
+
+    else:
+        arch = _plat.machine().lower()
+        if "arm" in arch or "aarch64" in arch:
+            return "latest", "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-arm64-static.tar.xz"
+        return "latest", "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz"
+
+
+def install_ffmpeg(
+    target_dir: Optional[str] = None,
+    progress_callback: Optional[Callable[[int, int], None]] = None,
+) -> Tuple[bool, str]:
+    """
+    Download and install the latest stable FFmpeg into the downloader bin folder.
+    Returns (success, message_or_ffmpeg_path).
+    """
+    import tempfile
+    import zipfile
+    import tarfile
+    import requests
+
+    dest_dir = os.path.abspath(target_dir or get_local_ffmpeg_dir())
+    os.makedirs(dest_dir, exist_ok=True)
+
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36"
+    }
+
+    try:
+        version, url = get_latest_ffmpeg_release()
+    except Exception as e:
+        return False, f"Failed to resolve latest FFmpeg release: {e}"
+
+    suffix = ".tar.xz" if url.endswith(".tar.xz") else ".zip"
+    tmp_fd, tmp_archive = tempfile.mkstemp(prefix="ffmpeg_dl_", suffix=suffix)
+    os.close(tmp_fd)
+
+    try:
+        with requests.get(url, headers=headers, stream=True, timeout=30) as resp:
+            resp.raise_for_status()
+            total = int(resp.headers.get("Content-Length") or 0)
+            downloaded = 0
+            with open(tmp_archive, "wb") as f:
+                for chunk in resp.iter_content(chunk_size=1024 * 256):
+                    if chunk:
+                        f.write(chunk)
+                        downloaded += len(chunk)
+                        if progress_callback:
+                            progress_callback(downloaded, total)
+
+        wanted_names = {"ffmpeg.exe", "ffprobe.exe"} if os.name == "nt" else {"ffmpeg", "ffprobe"}
+        extracted: List[str] = []
+
+        if suffix == ".zip":
+            with zipfile.ZipFile(tmp_archive, "r") as zf:
+                for member in zf.infolist():
+                    if member.is_dir():
+                        continue
+                    base = os.path.basename(member.filename)
+                    if base.lower() in wanted_names:
+                        out_fp = os.path.join(dest_dir, base.lower() if os.name == "nt" else base)
+                        with zf.open(member) as src, open(out_fp, "wb") as dst:
+                            shutil.copyfileobj(src, dst)
+                        if os.name != "nt":
+                            os.chmod(out_fp, 0o755)
+                        extracted.append(out_fp)
+        else:
+            with tarfile.open(tmp_archive, "r:*") as tf:
+                for member in tf.getmembers():
+                    if not member.isfile():
+                        continue
+                    base = os.path.basename(member.name)
+                    if base.lower() in wanted_names:
+                        src = tf.extractfile(member)
+                        if src:
+                            out_fp = os.path.join(dest_dir, base)
+                            with src, open(out_fp, "wb") as dst:
+                                shutil.copyfileobj(src, dst)
+                            os.chmod(out_fp, 0o755)
+                            extracted.append(out_fp)
+
+        # On macOS, evermeet.cx zip only has ffmpeg; grab ffprobe separately best-effort
+        if sys.platform == "darwin" and not any(os.path.basename(p) == "ffprobe" for p in extracted):
+            try:
+                tmp_fp_fd, tmp_fp_zip = tempfile.mkstemp(prefix="ffprobe_dl_", suffix=".zip")
+                os.close(tmp_fp_fd)
+                try:
+                    with requests.get("https://evermeet.cx/ffmpeg/getrelease/ffprobe/zip", headers=headers, stream=True, timeout=30) as r2:
+                        if r2.status_code == 200:
+                            with open(tmp_fp_zip, "wb") as f2:
+                                for chunk in r2.iter_content(chunk_size=1024 * 256):
+                                    if chunk:
+                                        f2.write(chunk)
+                            with zipfile.ZipFile(tmp_fp_zip, "r") as zf2:
+                                for m2 in zf2.infolist():
+                                    if not m2.is_dir() and os.path.basename(m2.filename) == "ffprobe":
+                                        out_fp = os.path.join(dest_dir, "ffprobe")
+                                        with zf2.open(m2) as s2, open(out_fp, "wb") as d2:
+                                            shutil.copyfileobj(s2, d2)
+                                        os.chmod(out_fp, 0o755)
+                                        extracted.append(out_fp)
+                finally:
+                    if os.path.exists(tmp_fp_zip):
+                        os.remove(tmp_fp_zip)
+            except Exception:
+                pass
+
+        ffmpeg_bin = os.path.join(dest_dir, "ffmpeg.exe" if os.name == "nt" else "ffmpeg")
+        if not os.path.isfile(ffmpeg_bin):
+            return False, "FFmpeg binary was not found inside downloaded archive."
+
+        ensure_ffmpeg_in_path(os.path.dirname(dest_dir))
+        startupinfo = None
+        if os.name == 'nt':
+            startupinfo = subprocess.STARTUPINFO()
+            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        verify = subprocess.run([ffmpeg_bin, '-version'], capture_output=True, startupinfo=startupinfo)
+        if verify.returncode != 0:
+            return False, "FFmpeg was extracted but failed verification (`ffmpeg -version`)."
+
+        return True, f"{ffmpeg_bin} (v{version})"
+    except Exception as e:
+        return False, str(e)
+    finally:
+        if os.path.exists(tmp_archive):
+            try:
+                os.remove(tmp_archive)
+            except Exception:
+                pass
 
 
 def clear_screen():

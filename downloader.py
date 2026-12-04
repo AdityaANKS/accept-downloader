@@ -126,9 +126,12 @@ from utils import (
     clear_screen, get_logger, ensure_directory,
     ProgressTracker, is_valid_url,
     is_internet_available, is_network_error, wait_for_internet_connection,
-    parse_clip_range, format_timestamp_tag
+    parse_clip_range, format_timestamp_tag,
+    ensure_ffmpeg_in_path, get_ffmpeg_version,
+    get_latest_ffmpeg_release, get_local_ffmpeg_dir, install_ffmpeg
 )
 UTILS_AVAILABLE = True
+ensure_ffmpeg_in_path()
 
 try:
     from chunked_downloader import ChunkedDownloader, probe_url, quick_download
@@ -2593,6 +2596,7 @@ MAIN MENU:
     19. Clear Temp Files
     20. Update yt-dlp
     21. Feature Settings
+    27. Install / Update FFmpeg    🎬 Auto-download latest stable FFmpeg
     
   ADVANCED & LOSSLESS DOWNLOADS:
     22. SpotiFLAC Lossless Music    🎵 Spotify / FLAC / 320k / Lyrics
@@ -2994,7 +2998,83 @@ MAIN MENU:
     
     # ==================== HANDLERS ====================
     
+    def handle_install_ffmpeg(self, pause: bool = True) -> Tuple[bool, str]:
+        """Option 27: Download and install the latest stable FFmpeg into the downloader folder."""
+        target_dir = get_local_ffmpeg_dir()
+        current_ver = get_ffmpeg_version()
+
+        print(f"\n  {'═' * 60}")
+        print("  INSTALL / UPDATE FFMPEG (LATEST STABLE)")
+        print(f"  {'─' * 60}")
+        print(f"  Installed Version: {current_ver or 'Not installed'}")
+        print(f"  Install Folder:    {target_dir}")
+
+        try:
+            latest_ver, _ = get_latest_ffmpeg_release()
+            print(f"  Latest Stable:     {latest_ver}")
+        except Exception:
+            latest_ver = "latest"
+
+        if current_ver and pause:
+            ans = input("\n  FFmpeg is already installed. Reinstall/update to latest stable? (y/n) [n]: ").strip().lower()
+            if ans not in ('y', 'yes'):
+                return True, current_ver
+
+        print(f"\n  Downloading FFmpeg ({latest_ver})...")
+
+        def _prog(dl: int, total: int):
+            if total > 0:
+                pct = min(100.0, dl / total * 100.0)
+                filled = int(24 * pct / 100.0)
+                bar = '█' * filled + '░' * (24 - filled)
+                sys.stdout.write(f"\r  [{bar}] {pct:5.1f}%  {format_size(dl)} / {format_size(total)}   ")
+            else:
+                sys.stdout.write(f"\r  Downloaded {format_size(dl)}...   ")
+            sys.stdout.flush()
+
+        ok, msg = install_ffmpeg(target_dir=target_dir, progress_callback=_prog)
+        sys.stdout.write("\n")
+
+        if ok:
+            print(f"  ✓ FFmpeg installed successfully: {msg}")
+            print(f"  ✓ Saved in downloader folder: {target_dir}")
+            print("\n  ⚠ Please restart the downloader so all components reload with FFmpeg.")
+        else:
+            print(f"  ✗ FFmpeg installation failed: {msg}")
+
+        print(f"  {'═' * 60}")
+        if pause:
+            input("\n  Press Enter to continue...")
+        return ok, msg
+
+    def _ensure_ffmpeg_or_prompt(self, feature_name: str = "this download") -> bool:
+        """
+        Check if FFmpeg is available before downloading.
+        If missing, offer a direct yes/no prompt to install it into the downloader folder
+        and ask the user to restart. Returns True to proceed with download, False to abort.
+        """
+        if check_ffmpeg():
+            return True
+
+        target_dir = get_local_ffmpeg_dir()
+        print(f"\n  [!] FFmpeg is not installed (needed for {feature_name}).")
+        print(f"      Download folder: {target_dir}")
+        ans = input("  Download latest stable FFmpeg into the downloader folder now? (y/n) [y]: ").strip().lower()
+        if ans in ('', 'y', 'yes'):
+            ok, _ = self.handle_install_ffmpeg(pause=False)
+            if ok:
+                print("\n  [!] Please restart the downloader before starting your download.")
+                input("\n  Press Enter to return to menu...")
+                return False
+            cont = input("\n  Continue download without FFmpeg anyway? (y/n) [n]: ").strip().lower()
+            return cont in ('y', 'yes')
+
+        cont = input("  Continue download without FFmpeg? (y/n) [n]: ").strip().lower()
+        return cont in ('y', 'yes')
+
     def handle_video(self):
+        if not self._ensure_ffmpeg_or_prompt("merging video & audio"):
+            return
         url = self.get_url()
         if url.lower() == 'back':
             return
@@ -3096,6 +3176,8 @@ MAIN MENU:
         input("\n  Press Enter to continue...")
     
     def handle_audio(self):
+        if not self._ensure_ffmpeg_or_prompt("extracting/converting audio"):
+            return
         url = self.get_url()
         if url.lower() == 'back':
             return
@@ -3179,6 +3261,8 @@ MAIN MENU:
         input("\n  Press Enter to continue...")
     
     def handle_playlist_video(self):
+        if not self._ensure_ffmpeg_or_prompt("merging playlist videos"):
+            return
         url = self.get_url()
         if url.lower() == 'back':
             return
@@ -3206,6 +3290,8 @@ MAIN MENU:
         input("\n  Press Enter to continue...")
     
     def handle_playlist_audio(self):
+        if not self._ensure_ffmpeg_or_prompt("converting playlist audio"):
+            return
         url = self.get_url()
         if url.lower() == 'back':
             return
@@ -3240,6 +3326,8 @@ MAIN MENU:
         input("\n  Press Enter to continue...")
     
     def handle_batch(self):
+        if not self._ensure_ffmpeg_or_prompt("batch media downloads"):
+            return
         print("\n  Enter URLs (one per line, empty to finish):")
         urls = []
         while True:
@@ -3457,7 +3545,9 @@ MAIN MENU:
         print(f"  {'─' * 45}")
         
         print(f"  {'✓' if YTDLP_AVAILABLE else '✗'} yt-dlp: {YTDLP_VERSION or 'Not found'}")
-        print(f"  {'✓' if check_ffmpeg() else '✗'} FFmpeg")
+        ff_ok = check_ffmpeg()
+        ff_ver = get_ffmpeg_version() if ff_ok else None
+        print(f"  {'✓' if ff_ok else '✗'} FFmpeg: {ff_ver or 'Not found (use Option 27 to install)'}")
         print(f"  {'✓' if CONFIG_AVAILABLE else '○'} config.py")
         print(f"  {'✓' if DATABASE_AVAILABLE else '○'} database.py")
         print(f"  {'✓' if PLATFORMS_AVAILABLE else '○'} platforms.py")
@@ -3907,6 +3997,8 @@ MAIN MENU:
             print("\n  [ERROR] spotiflac.py module not found.")
             input("\n  Press Enter...")
             return
+        if not self._ensure_ffmpeg_or_prompt("FLAC/MP3 transcoding & metadata tagging"):
+            return
 
         print("\n  Audio Quality:")
         print("    1. FLAC (Lossless Audio) [Default]")
@@ -4068,9 +4160,11 @@ MAIN MENU:
             if act == '1':
                 self._explore_playlist(item.url, meta.get('title', item.title))
             elif act == '2':
-                self.downloader.download_spotify(item.url, quality="flac")
+                if self._ensure_ffmpeg_or_prompt("FLAC transcoding & tagging"):
+                    self.downloader.download_spotify(item.url, quality="flac")
             elif act == '3':
-                self.downloader.download_spotify(item.url, quality="320k")
+                if self._ensure_ffmpeg_or_prompt("MP3 transcoding & tagging"):
+                    self.downloader.download_spotify(item.url, quality="320k")
             return
 
         print(f"\n  DOWNLOAD ACTIONS:")
@@ -4081,14 +4175,17 @@ MAIN MENU:
 
         act = input("\n  Select Action [1]: ").strip() or "1"
         if act == '1':
-            self.downloader.download_spotify(item.url, quality="flac")
-            input("\n  Press Enter to continue...")
+            if self._ensure_ffmpeg_or_prompt("FLAC transcoding & tagging"):
+                self.downloader.download_spotify(item.url, quality="flac")
+                input("\n  Press Enter to continue...")
         elif act == '2':
-            self.downloader.download_spotify(item.url, quality="320k")
-            input("\n  Press Enter to continue...")
+            if self._ensure_ffmpeg_or_prompt("MP3 transcoding & tagging"):
+                self.downloader.download_spotify(item.url, quality="320k")
+                input("\n  Press Enter to continue...")
         elif act == '3':
-            self.downloader.download_video(item.url, quality="best")
-            input("\n  Press Enter to continue...")
+            if self._ensure_ffmpeg_or_prompt("merging video & audio"):
+                self.downloader.download_video(item.url, quality="best")
+                input("\n  Press Enter to continue...")
 
     def _explore_playlist(self, url: str, title: str):
         """Interactive Song Explorer for Playlists and Albums"""
@@ -4189,6 +4286,8 @@ MAIN MENU:
             print("\n  [!] Universal Media Downloader module is not available.")
             input("\n  Press Enter...")
             return
+        if not self._ensure_ffmpeg_or_prompt("muxing sniffed video, audio & subtitles"):
+            return
 
         clear_screen()
         self.print_header()
@@ -4199,6 +4298,8 @@ MAIN MENU:
         if not UNIVERSAL_AVAILABLE:
             print("\n  [!] Universal Media Downloader module is not available.")
             input("\n  Press Enter...")
+            return
+        if not self._ensure_ffmpeg_or_prompt("muxing sniffed video, audio & subtitles"):
             return
 
         clear_screen()
@@ -4281,6 +4382,8 @@ MAIN MENU:
                 if not items:
                     print("  Nothing to sync.")
                     continue
+                if not self._ensure_ffmpeg_or_prompt("syncing watchlist items"):
+                    continue
                 for it in items:
                     try:
                         self._sync_watchlist_entry(it)
@@ -4289,6 +4392,8 @@ MAIN MENU:
                 input("\n  Sync finished. Press Enter to continue...")
             elif cmd == '3':
                 if not items:
+                    continue
+                if not self._ensure_ffmpeg_or_prompt("syncing watchlist item"):
                     continue
                 sel = input("  Enter item # to sync: ").strip()
                 if sel.isdigit() and 1 <= int(sel) <= len(items):
@@ -4352,9 +4457,8 @@ MAIN MENU:
                 continue
 
             if action != '5' and not check_ffmpeg():
-                print("\n  ✗ FFmpeg is required for this tool and was not found on PATH.")
-                input("\n  Press Enter to continue...")
-                continue
+                if not self._ensure_ffmpeg_or_prompt("Local Media Tools"):
+                    continue
 
             recent = self._gather_recent_local_files()
             if recent:
@@ -4484,7 +4588,7 @@ MAIN MENU:
             '24': self.handle_universal_downloader,
             '25': self.handle_watchlist,
             '26': self.handle_local_media_tools,
-            '27': self.handle_search_explorer,
+            '27': self.handle_install_ffmpeg,
             '30': self.handle_universal_downloader,
         }
         
@@ -4521,6 +4625,8 @@ MAIN MENU:
                         continue
                     
                     # User pasted a URL at the menu (bg_predownload enabled)
+                    if not self._ensure_ffmpeg_or_prompt("downloading media"):
+                        continue
                     existing = self.bg_manager.get_job(choice)
 
                     if existing and existing.status == 'complete':
@@ -4620,12 +4726,12 @@ def main():
         sys.exit(1)
     print(f"  ✓ yt-dlp: {YTDLP_VERSION}")
     
+    ensure_ffmpeg_in_path()
     if not check_ffmpeg():
         print("\n  [WARNING] FFmpeg not found.")
-        print("  Some features may not work.")
-        input("  Press Enter to continue...")
+        print("  You can install it from Option 27, or when prompted on download.")
     else:
-        print("  ✓ FFmpeg available")
+        print(f"  ✓ FFmpeg: {get_ffmpeg_version() or 'available'}")
     
     print("\n  Starting...\n")
     
